@@ -277,7 +277,7 @@ CCU needs internet access for it (#153; payloads in
 
    Any `weather.*` entity with hourly and daily forecasts works. The Met.no
    integration, added by default during HA onboarding, provides
-   `weather.forecast_home`. Sunrise and sunset come from `sun.sun`; set
+   `weather.forecast_home`; for the UK, Met Office is better (below). Sunrise and sunset come from `sun.sun`; set
    `sun:` to use another sun entity, and `base_topic:` if the CCUs don't use
    the default `merlinccu`. The `shares:` part is optional, so a weather-only
    block is fine.
@@ -296,6 +296,24 @@ MET Norway).
   it stale after 20 minutes.
 - A CCU can still fetch Open-Meteo itself instead: set its **Weather
   source** to **Open-Meteo** and give it a location.
+
+### Using the Met Office forecast (#192)
+
+HA's Met Office integration gives the UK forecast. The CCUs need no change.
+
+1. Get a free API key from the Met Office Weather DataHub
+   (`datahub.metoffice.gov.uk`): register, then subscribe to the free plan of
+   the **Site-specific (Global Spot)** forecast. The key stays in HA.
+2. In HA, *Settings > Devices & services > Add integration > Met Office*;
+   enter the key and the home location. It adds a `weather.met_office_*`
+   entity (see *Settings > Entities*).
+3. Set `entity:` in the `weather:` block to that entity and restart HA. The
+   log line in step 3 above names it.
+4. Once the Met Office entity is working, the Met.no integration can be
+   removed.
+
+The CCUs' Weather footer then credits `Met Office`. HA trims the forecasts
+to the payload limits as for any provider.
 
 ### Weather and flood warnings
 
