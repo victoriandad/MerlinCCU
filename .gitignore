@@ -16,6 +16,10 @@ build*/
 /config/calendar_identities.h
 /config/ota_credentials.h
 
+# Third-party reference photos (docs/ccu-variants.md): kept locally, not
+# published, as their copyright is not ours.
+/reference/
+
 # Python tooling cache
 __pycache__/
 *.pyc
