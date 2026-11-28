@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "date_time_math.h"
 #include "framebuffer.h"
 #include "home_assistant_manager.h"
 #include "panel_config.h"
@@ -305,9 +306,9 @@ uint8_t build_next_twenty_four_hours_forecast_sample(
 }
 
 /// @brief Parses one `YYYY-MM-DD` date string used by daily forecast rows.
-bool parse_forecast_iso_date(const char* date_text, int* out_month, int* out_day)
+bool parse_forecast_iso_date(const char* date_text, int* out_year, int* out_month, int* out_day)
 {
-    if (date_text == nullptr || out_month == nullptr || out_day == nullptr || date_text[0] == '\0')
+    if (date_text == nullptr || date_text[0] == '\0')
     {
         return false;
     }
@@ -324,42 +325,65 @@ bool parse_forecast_iso_date(const char* date_text, int* out_month, int* out_day
         return false;
     }
 
+    *out_year = ((date_text[0] - '0') * 1000) + ((date_text[1] - '0') * 100) +
+                ((date_text[2] - '0') * 10) + (date_text[3] - '0');
     *out_month = ((date_text[5] - '0') * 10) + (date_text[6] - '0');
     *out_day = ((date_text[8] - '0') * 10) + (date_text[9] - '0');
-    return *out_month >= 1 && *out_month <= 12 && *out_day >= 1 && *out_day <= 31;
+    return *out_month >= 1 && *out_month <= 12 && *out_day >= 1 &&
+           *out_day <= date_time_math::days_in_month(*out_year, *out_month);
 }
 
-/// @brief Formats one day label for the Next 7 Days rows.
-const char* next_seven_days_label_text(uint8_t row_index, const char* date_text, char* buffer,
-                                       size_t buffer_size)
+/// @brief Days from today to a daily row's date, or the row number when the
+/// clock is not set or the date cannot be read.
+int32_t daily_days_ahead(uint8_t row_index, const char* date_text, const TimeStatus& time_status)
+{
+    int year = 0;
+    int month = 0;
+    int day = 0;
+    if (!time_status.synced || !parse_forecast_iso_date(date_text, &year, &month, &day))
+    {
+        return row_index;
+    }
+    return date_time_math::days_from_civil(year, static_cast<unsigned>(month),
+                                           static_cast<unsigned>(day)) -
+           static_cast<int32_t>(time_status.local_epoch_day);
+}
+
+/// @brief Formats one day label for the Daily rows: `Today`, `Tomorrow`, then
+/// weekday and day of the month (`Mon 30`, `Tue 1`).
+/// @details Ten days repeat a weekday, so the day of the month tells them
+/// apart; the Day column holds 8 characters.
+const char* daily_label_text(int32_t days_ahead, const char* date_text, char* buffer,
+                             size_t buffer_size)
 {
     if (buffer == nullptr || buffer_size == 0)
     {
         return "";
     }
 
-    if (row_index == 0)
+    int year = 0;
+    int month = 0;
+    int day = 0;
+    if (!parse_forecast_iso_date(date_text, &year, &month, &day))
+    {
+        std::snprintf(buffer, buffer_size, "+%ldd", static_cast<long>(days_ahead));
+        return buffer;
+    }
+
+    if (days_ahead == 0)
     {
         std::snprintf(buffer, buffer_size, "Today");
     }
-    else if (row_index == 1)
+    else if (days_ahead == 1)
     {
         std::snprintf(buffer, buffer_size, "Tomorrow");
     }
     else
     {
-        int month = 0;
-        int day = 0;
-        if (parse_forecast_iso_date(date_text, &month, &day))
-        {
-            std::snprintf(buffer, buffer_size, "%02d/%02d", day, month);
-        }
-        else
-        {
-            std::snprintf(buffer, buffer_size, "+%ud", static_cast<unsigned>(row_index));
-        }
+        const int weekday = date_time_math::weekday_from_ymd(year, month, day);
+        std::snprintf(buffer, buffer_size, "%s %d",
+                      date_time_math::kWeekdayAbbreviations[static_cast<size_t>(weekday)], day);
     }
-
     return buffer;
 }
 
@@ -657,9 +681,9 @@ bool draw_next_twenty_four_hours_forecast_period(uint8_t* fb, const ConsoleState
     return true;
 }
 
-/// @brief Draws a Next 7 Days summary using provider-native daily forecast rows.
-bool draw_next_seven_days_forecast_period(uint8_t* fb, const ConsoleState& console_state,
-                                          const ForecastRenderSlice& forecast_slice)
+/// @brief Draws the Daily summary using provider-native daily forecast rows.
+bool draw_daily_forecast_period(uint8_t* fb, const ConsoleState& console_state,
+                                const ForecastRenderSlice& forecast_slice)
 {
     (void)forecast_slice;
 
@@ -673,22 +697,32 @@ bool draw_next_seven_days_forecast_period(uint8_t* fb, const ConsoleState& conso
 
     draw_forecast_table_header(fb, kDailyColumns);
 
+    // A provider may still list a day that has ended (the forecast was made
+    // before midnight); with the clock set it is left out, so Today leads.
     char day_label[16] = {};
+    size_t shown = 0U;
     for (uint8_t i = 0; i < row_count; ++i)
     {
         const WeatherDailyForecastEntry& entry =
             console_state.home_assistant_status.weather_daily_forecast[i];
+        const int32_t days_ahead =
+            daily_days_ahead(i, entry.date_text.data(), console_state.time_status);
+        if (days_ahead < 0)
+        {
+            continue;
+        }
         draw_forecast_table_row(
-            fb, kDailyColumns, i,
-            next_seven_days_label_text(i, entry.date_text.data(), day_label, sizeof(day_label)),
+            fb, kDailyColumns, shown,
+            daily_label_text(days_ahead, entry.date_text.data(), day_label, sizeof(day_label)),
             entry.temperature_text.data(), entry.wind_text.data(), entry.condition_text.data(),
             entry.hazards);
+        ++shown;
     }
 
     return true;
 }
 
-/// @brief Draws weather forecast content for the active Hourly/Next 24 Hours/Next 7 Days range.
+/// @brief Draws weather forecast content for the active Hourly/Next 24 Hours/Daily range.
 bool draw_weather_forecast_period(uint8_t* fb, const ConsoleState& console_state,
                                   const ForecastRenderSlice& forecast_slice)
 {
@@ -698,8 +732,8 @@ bool draw_weather_forecast_period(uint8_t* fb, const ConsoleState& console_state
         return draw_hourly_forecast_period(fb, console_state, forecast_slice);
     case WeatherPeriod::NextTwentyFourHours:
         return draw_next_twenty_four_hours_forecast_period(fb, console_state, forecast_slice);
-    case WeatherPeriod::NextSevenDays:
-        return draw_next_seven_days_forecast_period(fb, console_state, forecast_slice);
+    case WeatherPeriod::Daily:
+        return draw_daily_forecast_period(fb, console_state, forecast_slice);
     }
 
     return false;
@@ -725,7 +759,7 @@ bool weather_period_has_data(const ConsoleState& console_state,
                    forecast_slice, console_state.home_assistant_status.weather_forecast, sample) >
                0U;
     }
-    case WeatherPeriod::NextSevenDays:
+    case WeatherPeriod::Daily:
         return console_state.home_assistant_status.weather_daily_forecast_count > 0U;
     }
     return false;

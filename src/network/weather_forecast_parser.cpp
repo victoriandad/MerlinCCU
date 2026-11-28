@@ -483,7 +483,10 @@ bool parse_daily_forecast_response(const char* json, HomeAssistantStatus& status
         {
             copy_text(entry.condition_text,
                       weather_normalisation::friendly_weather_condition(condition_text));
-            record_weather_condition_warning(status, condition_text, " in the daily forecast");
+            if (status.weather_daily_forecast_count < kWeatherWarningForecastDays)
+            {
+                record_weather_condition_warning(status, condition_text, " in the daily forecast");
+            }
         }
         else
         {

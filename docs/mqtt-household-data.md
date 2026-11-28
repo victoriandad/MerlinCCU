@@ -20,7 +20,7 @@ data as soon as it subscribes. `<base>` is the CCUs' MQTT base topic
 | --- | --- | --- |
 | `<base>/house/weather/now` | Current conditions, provider, sun times | 512 bytes |
 | `<base>/house/weather/hourly` | Up to 24 hourly rows | 4096 bytes |
-| `<base>/house/weather/daily` | Up to 7 daily rows | 1536 bytes |
+| `<base>/house/weather/daily` | Up to 10 daily rows | 2048 bytes |
 | `<base>/house/weather/warnings` | Met Office and flood warnings in force (#202) | 512 bytes |
 
 The sizes are the CCU's receive buffers (`kMaxPayloadBytes` in
@@ -75,7 +75,7 @@ shown as `-` or `?`.
 | Field | Required | Meaning |
 | --- | --- | --- |
 | `temperature_unit`, `wind_speed_unit`, `precipitation_unit` | no | Units of the rows. Each forecast carries its own, so the topics can arrive in any order. Precipitation is `mm` or `in`; mm when missing. |
-| `forecast` | yes | Rows, oldest first: 24 at most for `hourly`, 7 for `daily` |
+| `forecast` | yes | Rows, oldest first: 24 at most for `hourly`, 10 for `daily` |
 | `forecast[].datetime` | yes | ISO 8601 start of the hour or day; a row without it is skipped |
 | `forecast[].condition` | no | HA weather condition |
 | `forecast[].temperature` | no | Temperature (the high, for `daily`) |

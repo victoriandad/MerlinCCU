@@ -37,7 +37,7 @@ HOST_TEST(cycle_weather_period_advances_through_all_three_and_wraps)
     EXPECT_TRUE(settings_controller::cycle_weather_period(state));
     EXPECT_TRUE(state.weather_period == WeatherPeriod::NextTwentyFourHours);
     EXPECT_TRUE(settings_controller::cycle_weather_period(state));
-    EXPECT_TRUE(state.weather_period == WeatherPeriod::NextSevenDays);
+    EXPECT_TRUE(state.weather_period == WeatherPeriod::Daily);
     EXPECT_TRUE(settings_controller::cycle_weather_period(state));
     EXPECT_TRUE(state.weather_period == WeatherPeriod::Hourly);
 }
