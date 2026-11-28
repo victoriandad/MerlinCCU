@@ -102,6 +102,13 @@ bool normalize_weather_provider_name(const char* raw_text, char* out, size_t out
             break;
         }
     }
+    // HA's Met Office integration credits "Data provided by the Met Office"
+    // (#192); the footer reads better as "Met Office".
+    constexpr const char* kArticle = "the ";
+    if (starts_with_ignore_case(provider, kArticle))
+    {
+        provider += std::strlen(kArticle);
+    }
 
     std::snprintf(out, out_size, "%s", provider);
     // Attributions run on ("met.no, delivered by the Norwegian Meteorological
