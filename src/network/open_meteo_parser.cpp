@@ -351,8 +351,11 @@ bool parse_weather(const char* json, HomeAssistantStatus& status, char& temperat
             const char* condition =
                 weather_normalisation::open_meteo_condition_from_code(std::atoi(code_text));
             copy_text(entry.condition_text, condition);
-            weather_forecast::record_weather_condition_warning(status, condition,
-                                                                " in the daily forecast");
+            if (status.weather_daily_forecast_count < kWeatherWarningForecastDays)
+            {
+                weather_forecast::record_weather_condition_warning(status, condition,
+                                                                   " in the daily forecast");
+            }
 
             // Open-Meteo has no daily visibility, so a day is never marked as
             // dense fog; the hourly rows and Met Office fog warnings cover it.

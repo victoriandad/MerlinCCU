@@ -51,7 +51,7 @@ constexpr std::array<WeatherSourceDefinition, 2> kWeatherSources = {{
 constexpr std::array<WeatherPeriodDefinition, 3> kWeatherPeriods = {{
     {WeatherPeriod::Hourly, "Hourly"},
     {WeatherPeriod::NextTwentyFourHours, "Next 24 Hours"},
-    {WeatherPeriod::NextSevenDays, "Next 7 Days"},
+    {WeatherPeriod::Daily, "Daily"},
 }};
 
 constexpr std::array<SharePeriodDefinition, 5> kSharePeriods = {{
@@ -543,8 +543,8 @@ WeatherPeriod next_weather_period(WeatherPeriod period)
     case WeatherPeriod::Hourly:
         return WeatherPeriod::NextTwentyFourHours;
     case WeatherPeriod::NextTwentyFourHours:
-        return WeatherPeriod::NextSevenDays;
-    case WeatherPeriod::NextSevenDays:
+        return WeatherPeriod::Daily;
+    case WeatherPeriod::Daily:
         return WeatherPeriod::Hourly;
     }
 

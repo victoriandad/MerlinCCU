@@ -49,6 +49,12 @@ inline constexpr std::array<const char*, 12> kMonthAbbreviations = {
     "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 };
 
+/// @brief Three-letter weekday abbreviations, indexed 0 = Sunday as
+/// `weekday_from_ymd()` returns.
+inline constexpr std::array<const char*, 7> kWeekdayAbbreviations = {
+    "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat",
+};
+
 /// @brief Converts Gregorian date fields to days since the Unix epoch.
 /// @details This is the inverse of `unix_time_to_utc()` and lets offset-bearing
 /// provider timestamps be converted without pulling in libc time-zone support.

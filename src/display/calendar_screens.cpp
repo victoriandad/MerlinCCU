@@ -6,6 +6,7 @@
 
 #include "console_model.h"
 #include "cursor_navigation.h"
+#include "date_time_math.h"
 #include "framebuffer.h"
 #include "panel_config.h"
 #include "screens_shared.h"
@@ -56,14 +57,12 @@ const char* calendar_owner_text(CalendarOwner owner)
 /// @brief Returns the short weekday label for compact Calendar date text.
 const char* weekday_short_text(uint8_t weekday_index)
 {
-    static constexpr std::array<const char*, 7> kWeekdayLabels = {"Sun", "Mon", "Tue", "Wed",
-                                                                  "Thu", "Fri", "Sat"};
-    if (weekday_index >= kWeekdayLabels.size())
+    if (weekday_index >= date_time_math::kWeekdayAbbreviations.size())
     {
         return "";
     }
 
-    return kWeekdayLabels[weekday_index];
+    return date_time_math::kWeekdayAbbreviations[weekday_index];
 }
 
 /// @brief Returns the weekday index reached by moving relative to today.

@@ -58,7 +58,7 @@ README history, chat context, or incidental source-code discovery.
 - `src/display/status_screens.cpp`: Status root/overview/connectivity/
   resources/sensors/integrations pages.
 - `src/display/weather_screens.cpp`: the live Weather page, its Hourly/Next
-  24 Hours/Next 7 Days forecast periods, and forecast-timeline reconstruction.
+  24 Hours/Daily forecast periods, and forecast-timeline reconstruction.
 - `include/display/screens_shared.h`: primitives split-out page-family files
   need from `screens.cpp` (`DetailRow`, `draw_compact_detail_rows`,
   `draw_centered_text`, `text_width`, `WrappedSoftkeyLabel`/`wrap_label_lines`,

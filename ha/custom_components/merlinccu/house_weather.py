@@ -22,11 +22,11 @@ DAILY = "daily"
 
 # The CCU's receive buffer per topic (kMaxPayloadBytes in
 # include/network/house_weather.h); a bigger payload is dropped there.
-MAX_PAYLOAD_BYTES = {NOW: 512, HOURLY: 4096, DAILY: 1536}
+MAX_PAYLOAD_BYTES = {NOW: 512, HOURLY: 4096, DAILY: 2048}
 
 # Rows the CCU keeps (kWeatherForecastEntryCount and
 # kWeatherDailyForecastEntryCount in console_model.h).
-MAX_ENTRIES = {HOURLY: 24, DAILY: 7}
+MAX_ENTRIES = {HOURLY: 24, DAILY: 10}
 
 # Entity states that mean there is no current data to send.
 _NO_DATA_STATES = {"", "unavailable", "unknown"}

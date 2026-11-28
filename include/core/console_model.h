@@ -264,7 +264,12 @@ struct TimeStatus
 };
 
 inline constexpr size_t kWeatherForecastEntryCount = 24;
-inline constexpr size_t kWeatherDailyForecastEntryCount = 7;
+/// Days kept for the Daily forecast: the 10 rows the forecast table shows.
+/// Providers differ (Met Office gives about 8, Met.no and Open-Meteo 10).
+inline constexpr size_t kWeatherDailyForecastEntryCount = 10;
+/// Days ahead a forecast condition (thunder, hail) raises WX WARNING: the
+/// week the alert has always covered, not the far end of the Daily list.
+inline constexpr size_t kWeatherWarningForecastDays = 7;
 
 /// @brief One compact hourly forecast entry for the dedicated weather page.
 struct WeatherForecastEntry
@@ -287,7 +292,7 @@ inline bool operator==(const WeatherForecastEntry& lhs, const WeatherForecastEnt
            lhs.hazards == rhs.hazards;
 }
 
-/// @brief One compact daily forecast entry used by the Next 7 Days weather period.
+/// @brief One compact daily forecast entry used by the Daily weather period.
 struct WeatherDailyForecastEntry
 {
     std::array<char, 11> date_text;
@@ -544,7 +549,9 @@ enum class WeatherPeriod : uint8_t
 {
     Hourly = 0,
     NextTwentyFourHours,
-    NextSevenDays,
+    /// One row per day, as many as the provider gives up to
+    /// kWeatherDailyForecastEntryCount.
+    Daily,
 };
 
 /// @brief Share price history periods shown on the share detail page.

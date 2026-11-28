@@ -47,7 +47,7 @@ quickly without relying only on photographs of the physical panel.
 
 ## Weather Page
 
-- `PERIOD` softkey cycles `Hourly` -> `Next 24 Hours` -> `Next 7 Days` and wraps
+- `PERIOD` softkey cycles `Hourly` -> `Next 24 Hours` -> `Daily` and wraps
   back to `Hourly`.
 - Forecast table columns align (`Time`, `Temp`, `Wind mph`, `Conditions`).
 - Each recognised condition has its 9x9 icon before a short name (`Part cloudy`,
@@ -55,9 +55,11 @@ quickly without relying only on photographs of the physical panel.
   and no name runs past the right margin.
 - `Next 24 Hours` period represents the next 24 hours using the same single-line
   table columns, including `Conditions`.
-- `Next 7 Days` period shows provider daily rows (typically up to 7 entries) with
-  labels (`Today`, `Tomorrow`, then date labels like `DD/MM`), in the same
-  table frame and row pitch as the hourly tables.
+- `Daily` period shows the provider's daily rows, up to 10 (about 8 from Met
+  Office), labelled `Today`, `Tomorrow`, then weekday and day of the month
+  (`Mon 30`, `Tue 1`), in the same table frame and row pitch as the hourly
+  tables. With the clock set, a day that has already ended is left out and
+  `Today` is today's date.
 - Times are local-time oriented and progress sensibly from the current period.
 - Sunrise and sunset are both present when provider data is available.
 - Source footer is one line under `PERIOD`, never touching it: a long

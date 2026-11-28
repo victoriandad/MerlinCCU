@@ -12,6 +12,7 @@
 #include "config_manager.h"
 #include "console_controller.h"
 #include "console_model.h"
+#include "date_time_math.h"
 #include "framebuffer.h"
 #include "golden_test_support.h"
 #include "input.h"
@@ -1008,7 +1009,7 @@ ConsoleState open_weather_page(int period_presses)
     return state;
 }
 
-/// @brief Fills a day of hourly rows and a week of daily rows, fetched just now.
+/// @brief Fills a day of hourly rows and ten daily rows across a month end, fetched just now.
 void fill_weather_data(ConsoleState& state)
 {
     constexpr std::array<const char*, 4> kConditions = {"partlycloudy", "rainy", "sunny",
@@ -1034,8 +1035,11 @@ void fill_weather_data(ConsoleState& state)
     for (size_t i = 0U; i < kWeatherDailyForecastEntryCount; ++i)
     {
         WeatherDailyForecastEntry& entry = status.weather_daily_forecast[i];
-        std::snprintf(entry.date_text.data(), entry.date_text.size(), "2026-11-%02u",
-                      static_cast<unsigned>(13U + i));
+        const date_time_math::DateTimeParts date = date_time_math::civil_from_epoch_day(
+            static_cast<uint32_t>(date_time_math::days_from_civil(2026, 11U, 27U)) +
+            static_cast<uint32_t>(i));
+        std::snprintf(entry.date_text.data(), entry.date_text.size(), "%04d-%02d-%02d", date.year,
+                      date.month, date.day);
         std::snprintf(entry.temperature_text.data(), entry.temperature_text.size(), "%u-%uC",
                       static_cast<unsigned>(3U + i), static_cast<unsigned>(11U + i));
         std::snprintf(entry.wind_text.data(), entry.wind_text.size(), "%u NW",
@@ -1080,9 +1084,9 @@ void check_weather_state(const ConsoleState& state, weather_screens::WeatherPage
 HOST_TEST(weather_page_forecast_periods_share_one_table_frame)
 {
     static constexpr std::array<WeatherPeriod, 3> kPeriods = {
-        WeatherPeriod::Hourly, WeatherPeriod::NextTwentyFourHours, WeatherPeriod::NextSevenDays};
+        WeatherPeriod::Hourly, WeatherPeriod::NextTwentyFourHours, WeatherPeriod::Daily};
     static constexpr std::array<const char*, 3> kGoldens = {
-        "weather_hourly", "weather_next_24_hours", "weather_next_7_days"};
+        "weather_hourly", "weather_next_24_hours", "weather_daily"};
     for (size_t presses = 0U; presses < kPeriods.size(); ++presses)
     {
         ConsoleState state = open_weather_page(static_cast<int>(presses));
@@ -1090,6 +1094,19 @@ HOST_TEST(weather_page_forecast_periods_share_one_table_frame)
         EXPECT_EQ(static_cast<int>(state.weather_period), static_cast<int>(kPeriods[presses]));
         check_weather_state(state, weather_screens::WeatherPageState::Forecast, kGoldens[presses]);
     }
+}
+
+HOST_TEST(weather_daily_labels_follow_the_clock_once_it_is_set)
+{
+    // The rows start on 27 November; on the 28th the first row has ended and
+    // is left out, so the second leads as Today and the third is Tomorrow.
+    ConsoleState state = open_weather_page(2);
+    fill_weather_data(state);
+    state.time_status.synced = true;
+    state.time_status.local_epoch_day =
+        static_cast<uint32_t>(date_time_math::days_from_civil(2026, 11U, 28U));
+    EXPECT_EQ(static_cast<int>(state.weather_period), static_cast<int>(WeatherPeriod::Daily));
+    check_weather_state(state, weather_screens::WeatherPageState::Forecast, "weather_daily_dated");
 }
 
 HOST_TEST(weather_page_shows_stale_data_in_the_footer)
@@ -1109,10 +1126,9 @@ HOST_TEST(weather_page_inverts_exceptional_cells_and_leads_the_footer_with_a_war
     // hot, wet day and a cold, snowy, windy one. An Amber warning leads the
     // footer.
     static constexpr std::array<WeatherPeriod, 3> kPeriods = {
-        WeatherPeriod::Hourly, WeatherPeriod::NextTwentyFourHours, WeatherPeriod::NextSevenDays};
-    static constexpr std::array<const char*, 3> kGoldens = {"weather_hourly_extremes",
-                                                            "weather_next_24_hours_extremes",
-                                                            "weather_next_7_days_extremes"};
+        WeatherPeriod::Hourly, WeatherPeriod::NextTwentyFourHours, WeatherPeriod::Daily};
+    static constexpr std::array<const char*, 3> kGoldens = {
+        "weather_hourly_extremes", "weather_next_24_hours_extremes", "weather_daily_extremes"};
     for (size_t presses = 0U; presses < kPeriods.size(); ++presses)
     {
         ConsoleState state = open_weather_page(static_cast<int>(presses));
