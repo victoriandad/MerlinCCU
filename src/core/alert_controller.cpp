@@ -443,9 +443,10 @@ void build_pressure_tenths_hpa_text(uint32_t pressure_pa, char* out, size_t out_
 }
 
 /// @brief Detects local pressure conditions that can indicate storm risk.
-/// @details BME280 pressure is local station pressure, so a rapid fall is more
-/// portable than an absolute threshold. The low-pressure threshold remains as a
-/// secondary signal for low-altitude installations.
+/// @details BME280 pressure is station pressure unless the unit's height is
+/// set (#157), when it is reduced to sea level. A rapid fall works either way;
+/// the low-pressure threshold is a secondary signal that assumes sea level, so
+/// it only suits a unit with its height set or one near sea level.
 bool local_pressure_storm_warning(
     const environment_sensor_manager::EnvironmentSensorStatus& status, char* detail,
     size_t detail_size)

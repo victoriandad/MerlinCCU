@@ -95,12 +95,22 @@ struct EnvironmentSensorStatus
     int bme_last_error;
     /// @brief True when BME280 fixed-point readings below contain a successful sample.
     bool bme_reading_valid;
-    /// @brief Temperature in hundredths of a degree Celsius.
+    /// @brief Room temperature in hundredths of a degree Celsius: the sensor's
+    /// reading with the unit's calibration applied (#157).
     int32_t bme_temperature_centi_celsius;
-    /// @brief Pressure in pascals.
+    /// @brief Pressure in pascals, reduced to sea level when the unit's
+    /// height is set.
     uint32_t bme_pressure_pa;
-    /// @brief Relative humidity in thousandths of a percent.
+    /// @brief Room relative humidity in thousandths of a percent.
     uint32_t bme_humidity_milli_percent;
+    /// @brief The sensor's own readings before calibration, for Status
+    /// Sensors and the SGP40's compensation (it sits in the sensor's air).
+    int32_t bme_raw_temperature_centi_celsius;
+    uint32_t bme_raw_pressure_pa;
+    uint32_t bme_raw_humidity_milli_percent;
+    /// @brief The calibration applied above, as saved in the settings.
+    int16_t temperature_offset_deci_celsius;
+    int16_t height_m;
     /// @brief System uptime timestamp for the last successful BME280 sample.
     uint32_t bme_last_read_ms;
     /// @brief Pico SDK style status code for the latest BME280 read attempt.

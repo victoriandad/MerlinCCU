@@ -426,6 +426,39 @@ HOST_TEST(migrate_legacy_settings_v9_keeps_fonts_with_no_certificate_pinned)
     EXPECT_FALSE(migrated.home_assistant_cert_pinned);
 }
 
+HOST_TEST(migrate_legacy_settings_v10_keeps_the_pin_with_the_sensor_uncalibrated)
+{
+    config_persistence::LegacyConfigSlotV10 slot = {};
+    slot.magic = config_persistence::kConfigMagic;
+    slot.version = config_persistence::kLegacyConfigVersionV10;
+    slot.payload_size = sizeof(config_persistence::LegacyRuntimeConfigV10);
+    text_utils::copy_text(slot.settings.device_name, "OldName10");
+    slot.settings.font_choices[2] = 3U;
+    slot.settings.home_assistant_cert_pinned = true;
+    slot.settings.home_assistant_cert_sha256[31] = 0xABU;
+    slot.crc32 = config_persistence::crc32(reinterpret_cast<const uint8_t*>(&slot.settings),
+                                          sizeof(config_persistence::LegacyRuntimeConfigV10));
+    EXPECT_TRUE(config_persistence::validate_legacy_slot_v10(slot));
+
+    const RuntimeConfig migrated = config_persistence::migrate_legacy_settings_v10(slot.settings);
+    EXPECT_TRUE(std::strcmp(migrated.device_name.data(), "OldName10") == 0);
+    EXPECT_EQ(migrated.font_choices[2], 3U);
+    EXPECT_TRUE(migrated.home_assistant_cert_pinned);
+    EXPECT_EQ(migrated.home_assistant_cert_sha256[31], 0xABU);
+    EXPECT_EQ(migrated.environment_temperature_offset_deci_celsius, 0);
+    EXPECT_EQ(migrated.environment_height_m, 0);
+}
+
+HOST_TEST(sanitize_clamps_the_sensor_calibration)
+{
+    RuntimeConfig settings = config_persistence::make_default_settings();
+    settings.environment_temperature_offset_deci_celsius = -500;
+    settings.environment_height_m = 9000;
+    config_persistence::sanitize_settings_in_place(settings);
+    EXPECT_EQ(settings.environment_temperature_offset_deci_celsius, -100);
+    EXPECT_EQ(settings.environment_height_m, 3000);
+}
+
 HOST_TEST(sanitize_resets_a_font_choice_this_firmware_lacks)
 {
     RuntimeConfig settings = config_persistence::make_default_settings();

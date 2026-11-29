@@ -117,6 +117,13 @@ struct RuntimeConfig
     /// certificate it presents matches; with no pin it is refused.
     bool home_assistant_cert_pinned;
     std::array<uint8_t, 32> home_assistant_cert_sha256;
+
+    /// @brief Environment sensor calibration (#157), see
+    /// environment_calibration.h: an offset added to the BME280's temperature
+    /// in tenths of a degree, and the unit's height above sea level in metres
+    /// for sea-level pressure. Zero for both leaves readings as measured.
+    int16_t environment_temperature_offset_deci_celsius;
+    int16_t environment_height_m;
 };
 
 namespace config_manager

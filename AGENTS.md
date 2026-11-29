@@ -69,6 +69,7 @@ Raspberry Pi Pico 2 W firmware.
   - house network deployment: `docs/network-deployment.md`
   - hardware findings: `docs/schematic-pinout.md`
   - CCU variants (Royal Navy vs RAF): `docs/ccu-variants.md`
+  - room sensor calibration: `docs/environment-sensor-calibration.md`
   - display validation: `docs/display-test-checklist.md`
 
 ## UI Rules

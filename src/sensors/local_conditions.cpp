@@ -133,58 +133,96 @@ const char* empty_state_hint(BoardState state)
     return "";
 }
 
-void format_temperature(const EnvironmentSensorStatus& status, char* out, size_t out_size)
+namespace
+{
+
+/// @brief Writes `-` and returns false when there is no usable BME reading.
+bool bme_value_ready(const EnvironmentSensorStatus& status, char* out, size_t out_size)
 {
     if (out == nullptr || out_size == 0U)
     {
-        return;
+        return false;
     }
     if (!bme_reading_present(status))
     {
         std::snprintf(out, out_size, "%s", kNoValueText);
-        return;
+        return false;
     }
+    return true;
+}
 
-    const int64_t raw_value = status.bme_temperature_centi_celsius;
-    const bool negative = raw_value < 0;
-    const uint32_t absolute_value = static_cast<uint32_t>(negative ? -raw_value : raw_value);
+void write_temperature(int32_t centi_celsius, char* out, size_t out_size)
+{
+    const int64_t value = centi_celsius;
+    const bool negative = value < 0;
+    const uint32_t absolute_value = static_cast<uint32_t>(negative ? -value : value);
     std::snprintf(out, out_size, "%s%lu.%02luC", negative ? "-" : "",
                   static_cast<unsigned long>(absolute_value / 100U),
                   static_cast<unsigned long>(absolute_value % 100U));
 }
 
-void format_humidity(const EnvironmentSensorStatus& status, char* out, size_t out_size)
+void write_humidity(uint32_t milli_percent, char* out, size_t out_size)
 {
-    if (out == nullptr || out_size == 0U)
-    {
-        return;
-    }
-    if (!bme_reading_present(status))
-    {
-        std::snprintf(out, out_size, "%s", kNoValueText);
-        return;
-    }
-
-    const uint32_t tenths_percent = (status.bme_humidity_milli_percent + 50U) / 100U;
+    const uint32_t tenths_percent = (milli_percent + 50U) / 100U;
     std::snprintf(out, out_size, "%lu.%lu%%", static_cast<unsigned long>(tenths_percent / 10U),
                   static_cast<unsigned long>(tenths_percent % 10U));
 }
 
-void format_pressure(const EnvironmentSensorStatus& status, char* out, size_t out_size)
+void write_pressure(uint32_t pressure_pa, char* out, size_t out_size)
 {
-    if (out == nullptr || out_size == 0U)
-    {
-        return;
-    }
-    if (!bme_reading_present(status))
-    {
-        std::snprintf(out, out_size, "%s", kNoValueText);
-        return;
-    }
-
-    const uint32_t tenths_hpa = (status.bme_pressure_pa + 5U) / 10U;
+    const uint32_t tenths_hpa = (pressure_pa + 5U) / 10U;
     std::snprintf(out, out_size, "%lu.%luhPa", static_cast<unsigned long>(tenths_hpa / 10U),
                   static_cast<unsigned long>(tenths_hpa % 10U));
+}
+
+} // namespace
+
+void format_temperature(const EnvironmentSensorStatus& status, char* out, size_t out_size)
+{
+    if (bme_value_ready(status, out, out_size))
+    {
+        write_temperature(status.bme_temperature_centi_celsius, out, out_size);
+    }
+}
+
+void format_humidity(const EnvironmentSensorStatus& status, char* out, size_t out_size)
+{
+    if (bme_value_ready(status, out, out_size))
+    {
+        write_humidity(status.bme_humidity_milli_percent, out, out_size);
+    }
+}
+
+void format_pressure(const EnvironmentSensorStatus& status, char* out, size_t out_size)
+{
+    if (bme_value_ready(status, out, out_size))
+    {
+        write_pressure(status.bme_pressure_pa, out, out_size);
+    }
+}
+
+void format_raw_temperature(const EnvironmentSensorStatus& status, char* out, size_t out_size)
+{
+    if (bme_value_ready(status, out, out_size))
+    {
+        write_temperature(status.bme_raw_temperature_centi_celsius, out, out_size);
+    }
+}
+
+void format_raw_humidity(const EnvironmentSensorStatus& status, char* out, size_t out_size)
+{
+    if (bme_value_ready(status, out, out_size))
+    {
+        write_humidity(status.bme_raw_humidity_milli_percent, out, out_size);
+    }
+}
+
+void format_raw_pressure(const EnvironmentSensorStatus& status, char* out, size_t out_size)
+{
+    if (bme_value_ready(status, out, out_size))
+    {
+        write_pressure(status.bme_raw_pressure_pa, out, out_size);
+    }
 }
 
 void format_voc_change(const EnvironmentSensorStatus& status, char* out, size_t out_size)

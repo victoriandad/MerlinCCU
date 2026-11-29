@@ -1,0 +1,111 @@
+#include "environment_calibration.h"
+
+#include <cstring>
+
+#include "test_framework.h"
+
+using environment_calibration::apply;
+using environment_calibration::Calibration;
+using environment_calibration::Reading;
+
+namespace
+{
+
+// merlinccu1 on the bench, 2026-11-29: the sensor read 22.77 C and 44.5 %
+// beside a thermostat showing 19.5 C.
+constexpr Reading kBenchReading = {
+    .temperature_centi_celsius = 2277,
+    .humidity_milli_percent = 44500U,
+    .pressure_pa = 101250U,
+};
+
+} // namespace
+
+HOST_TEST(calibration_of_zero_leaves_the_reading_as_measured)
+{
+    const Reading room = apply(kBenchReading, {.temperature_offset_deci_celsius = 0, .height_m = 0});
+    EXPECT_EQ(room.temperature_centi_celsius, kBenchReading.temperature_centi_celsius);
+    EXPECT_EQ(room.humidity_milli_percent, kBenchReading.humidity_milli_percent);
+    EXPECT_EQ(room.pressure_pa, kBenchReading.pressure_pa);
+}
+
+HOST_TEST(temperature_offset_cools_the_reading_and_raises_humidity)
+{
+    const Reading room =
+        apply(kBenchReading, {.temperature_offset_deci_celsius = -33, .height_m = 0});
+    EXPECT_EQ(room.temperature_centi_celsius, 1947);
+    // Same water vapour in cooler air: 44.5 % at 22.77 C is 54.4 % at 19.47 C.
+    EXPECT_TRUE(room.humidity_milli_percent > 54200U && room.humidity_milli_percent < 54600U);
+    EXPECT_EQ(room.pressure_pa, kBenchReading.pressure_pa);
+}
+
+HOST_TEST(corrected_humidity_never_passes_saturation)
+{
+    const Reading damp = {.temperature_centi_celsius = 2500,
+                          .humidity_milli_percent = 95000U,
+                          .pressure_pa = 101325U};
+    const Reading room = apply(damp, {.temperature_offset_deci_celsius = -100, .height_m = 0});
+    EXPECT_EQ(room.humidity_milli_percent, 100000U);
+}
+
+HOST_TEST(height_reduces_pressure_to_sea_level)
+{
+    // About 12 hPa per 100 m near sea level.
+    const Reading room =
+        apply(kBenchReading, {.temperature_offset_deci_celsius = 0, .height_m = 100});
+    EXPECT_TRUE(room.pressure_pa > 102440U && room.pressure_pa < 102480U);
+    EXPECT_EQ(room.temperature_centi_celsius, kBenchReading.temperature_centi_celsius);
+}
+
+HOST_TEST(temperature_offset_parses_signed_tenths)
+{
+    int16_t value = 99;
+    EXPECT_TRUE(environment_calibration::parse_temperature_offset("-3.3", &value));
+    EXPECT_EQ(value, -33);
+    EXPECT_TRUE(environment_calibration::parse_temperature_offset("+1", &value));
+    EXPECT_EQ(value, 10);
+    EXPECT_TRUE(environment_calibration::parse_temperature_offset("0.5", &value));
+    EXPECT_EQ(value, 5);
+    EXPECT_TRUE(environment_calibration::parse_temperature_offset("-10.0", &value));
+    EXPECT_EQ(value, -100);
+    EXPECT_TRUE(environment_calibration::parse_temperature_offset("2.", &value));
+    EXPECT_EQ(value, 20);
+}
+
+HOST_TEST(temperature_offset_rejects_bad_text_and_keeps_the_old_value)
+{
+    int16_t value = 7;
+    EXPECT_FALSE(environment_calibration::parse_temperature_offset("", &value));
+    EXPECT_FALSE(environment_calibration::parse_temperature_offset("-", &value));
+    EXPECT_FALSE(environment_calibration::parse_temperature_offset("3.25", &value));
+    EXPECT_FALSE(environment_calibration::parse_temperature_offset("10.1", &value));
+    EXPECT_FALSE(environment_calibration::parse_temperature_offset("abc", &value));
+    EXPECT_FALSE(environment_calibration::parse_temperature_offset("1 C", &value));
+    EXPECT_EQ(value, 7);
+}
+
+HOST_TEST(height_parses_whole_metres_in_range)
+{
+    int16_t value = 0;
+    EXPECT_TRUE(environment_calibration::parse_height("95", &value));
+    EXPECT_EQ(value, 95);
+    EXPECT_TRUE(environment_calibration::parse_height("-2", &value));
+    EXPECT_EQ(value, -2);
+    EXPECT_FALSE(environment_calibration::parse_height("3001", &value));
+    EXPECT_FALSE(environment_calibration::parse_height("95.5", &value));
+    EXPECT_FALSE(environment_calibration::parse_height("", &value));
+    EXPECT_EQ(value, -2);
+}
+
+HOST_TEST(temperature_offset_formats_with_one_decimal)
+{
+    char text[12] = {};
+    environment_calibration::format_temperature_offset(-33, text, sizeof(text));
+    EXPECT_TRUE(std::strcmp(text, "-3.3") == 0);
+    environment_calibration::format_temperature_offset(-5, text, sizeof(text));
+    EXPECT_TRUE(std::strcmp(text, "-0.5") == 0);
+    environment_calibration::format_temperature_offset(0, text, sizeof(text));
+    EXPECT_TRUE(std::strcmp(text, "0.0") == 0);
+    environment_calibration::format_temperature_offset(12, text, sizeof(text));
+    EXPECT_TRUE(std::strcmp(text, "1.2") == 0);
+}

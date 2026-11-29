@@ -5,6 +5,8 @@
 #include <tuple>
 
 #include "bme_environmental_sensor.h"
+#include "config_manager.h"
+#include "environment_calibration.h"
 #include "hardware/i2c.h"
 #include "i2c_bus.h"
 #include "pico/error.h"
@@ -121,6 +123,11 @@ void reset_status()
     g_status.bme_temperature_centi_celsius = 0;
     g_status.bme_pressure_pa = 0U;
     g_status.bme_humidity_milli_percent = 0U;
+    g_status.bme_raw_temperature_centi_celsius = 0;
+    g_status.bme_raw_pressure_pa = 0U;
+    g_status.bme_raw_humidity_milli_percent = 0U;
+    g_status.temperature_offset_deci_celsius = 0;
+    g_status.height_m = 0;
     g_status.bme_last_read_ms = 0U;
     g_status.bme_read_error = PICO_ERROR_NONE;
     g_status.bme_history_count = 0U;
@@ -173,7 +180,10 @@ auto visible_state(const EnvironmentSensorStatus& status)
         status.enabled, status.board, status.health, status.detected_device_count,
         status.last_error, status.bme_variant, status.bme_chip_id, status.bme_last_error,
         status.bme_reading_valid, status.bme_temperature_centi_celsius, status.bme_pressure_pa,
-        status.bme_humidity_milli_percent, status.bme_last_read_ms, status.bme_read_error,
+        status.bme_humidity_milli_percent, status.bme_raw_temperature_centi_celsius,
+        status.bme_raw_pressure_pa, status.bme_raw_humidity_milli_percent,
+        status.temperature_offset_deci_celsius, status.height_m, status.bme_last_read_ms,
+        status.bme_read_error,
         status.bme_history_count, status.air_quality_raw_valid, status.air_quality_raw_signal,
         status.air_quality_baseline_raw_signal, status.air_quality_score_valid,
         status.air_quality_score, status.air_quality_last_read_ms, status.air_quality_read_error,
@@ -274,18 +284,14 @@ uint8_t air_quality_score_from_raw(uint16_t raw_signal, uint16_t baseline_raw_si
                                         kAirQualityRawScoreSpan));
 }
 
-/// @brief Adds one valid BME280 reading to the in-progress five-minute average.
-void accumulate_bme_history_sample(const sensors::BmeEnvironmentalReading& reading)
+/// @brief Adds the latest calibrated BME280 reading to the in-progress
+/// five-minute average, so the graphs show the room, not the sensor.
+void accumulate_bme_history_sample(const EnvironmentSensorStatus& status)
 {
-    if (!reading.valid)
-    {
-        return;
-    }
-
     ++g_bme_bucket_sample_count;
-    g_bme_temperature_bucket_sum += reading.temperature_centi_celsius;
-    g_bme_pressure_bucket_sum_pa += reading.pressure_pa;
-    g_bme_humidity_bucket_sum_milli_percent += reading.humidity_milli_percent;
+    g_bme_temperature_bucket_sum += status.bme_temperature_centi_celsius;
+    g_bme_pressure_bucket_sum_pa += status.bme_pressure_pa;
+    g_bme_humidity_bucket_sum_milli_percent += status.bme_humidity_milli_percent;
 }
 
 /// @brief Appends one five-minute average SGP40 VOC-change score to graph history.
@@ -367,15 +373,35 @@ void sample_bme280(EnvironmentSensorStatus& status, uint32_t sample_time_ms)
 
     const sensors::BmeEnvironmentalReading reading = g_bme_sensor.read_environment();
     status.bme_reading_valid = reading.valid;
-    status.bme_temperature_centi_celsius = reading.temperature_centi_celsius;
-    status.bme_pressure_pa = reading.pressure_pa;
-    status.bme_humidity_milli_percent = reading.humidity_milli_percent;
+    status.bme_raw_temperature_centi_celsius = reading.temperature_centi_celsius;
+    status.bme_raw_pressure_pa = reading.pressure_pa;
+    status.bme_raw_humidity_milli_percent = reading.humidity_milli_percent;
     status.bme_read_error = reading.last_error;
+
+    // Read every sample, so a calibration saved on the web page applies at
+    // the next reading without a restart (#157).
+    const RuntimeConfig& settings = config_manager::settings();
+    const environment_calibration::Calibration calibration = {
+        .temperature_offset_deci_celsius = settings.environment_temperature_offset_deci_celsius,
+        .height_m = settings.environment_height_m,
+    };
+    status.temperature_offset_deci_celsius = calibration.temperature_offset_deci_celsius;
+    status.height_m = calibration.height_m;
+    const environment_calibration::Reading room = environment_calibration::apply(
+        {
+            .temperature_centi_celsius = reading.temperature_centi_celsius,
+            .humidity_milli_percent = reading.humidity_milli_percent,
+            .pressure_pa = reading.pressure_pa,
+        },
+        calibration);
+    status.bme_temperature_centi_celsius = room.temperature_centi_celsius;
+    status.bme_pressure_pa = room.pressure_pa;
+    status.bme_humidity_milli_percent = room.humidity_milli_percent;
 
     if (reading.valid)
     {
         status.bme_last_read_ms = sample_time_ms;
-        accumulate_bme_history_sample(reading);
+        accumulate_bme_history_sample(status);
     }
     else if (status.last_error == PICO_ERROR_NONE)
     {
@@ -386,8 +412,10 @@ void sample_bme280(EnvironmentSensorStatus& status, uint32_t sample_time_ms)
 /// @brief Samples the SGP40 raw VOC signal after discovery has found the sensor.
 void sample_sgp40(EnvironmentSensorStatus& status, uint32_t sample_time_ms)
 {
+    // The SGP40 shares the BME280's warm air, so it is compensated with the
+    // sensor's own readings, not the calibrated room values.
     const sensors::Sgp40AirQualityReading reading = g_sgp40_sensor.read_raw_signal(
-        status.bme_temperature_centi_celsius, status.bme_humidity_milli_percent,
+        status.bme_raw_temperature_centi_celsius, status.bme_raw_humidity_milli_percent,
         status.bme_reading_valid);
     status.air_quality_raw_valid = reading.valid;
     status.air_quality_raw_signal = reading.raw_signal;

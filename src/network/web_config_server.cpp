@@ -18,6 +18,7 @@
 #include "console_controller.h"
 #include "date_time_math.h"
 #include "debug_logging.h"
+#include "environment_calibration.h"
 #include "firmware_version.h"
 #include "framebuffer.h"
 #include "geo_coordinates.h"
@@ -1260,6 +1261,25 @@ void build_config_page(const char* message)
         "Town-level accuracy is enough for the weather. Place search runs in this browser, "
         "using Open-Meteo for names and postcodes.io for UK postcodes.</p></section>",
         weather_coordinates);
+
+    // Room sensor calibration (#157); see docs/environment-sensor-calibration.md.
+    char offset_text[12] = {};
+    environment_calibration::format_temperature_offset(
+        cfg.environment_temperature_offset_deci_celsius, offset_text, sizeof(offset_text));
+    (void)append(
+        cursor, remaining,
+        "<section class=\"card\"><h2>Room Sensor</h2><div class=\"row\"><div><label>Temperature "
+        "offset (&#176;C)</label><input name=\"env_temp_offset\" inputmode=\"decimal\" "
+        "maxlength=\"6\" value=\"%s\" pattern=\"[+-]?[0-9]{1,2}(\\.[0-9])?\"></div><div><label>"
+        "Height above sea level (m)</label><input name=\"env_height\" type=\"number\" min=\"%d\" "
+        "max=\"%d\" inputmode=\"numeric\" value=\"%d\"></div></div><p class=\"hint\">The "
+        "offset is added to the sensor's temperature: with the unit settled in place for an "
+        "hour, the trusted thermometer's reading minus STATUS &gt; SENSORS' ENV TEMP, e.g. "
+        "-3.3. Humidity is corrected from it. The height turns pressure into the sea-level "
+        "figure forecasts use; 0 leaves it as measured.</p></section>",
+        offset_text, static_cast<int>(environment_calibration::kMinHeightMetres),
+        static_cast<int>(environment_calibration::kMaxHeightMetres),
+        static_cast<int>(cfg.environment_height_m));
 
     (void)append(cursor, remaining,
                  "<section class=\"card\"><h2>Display & Time</h2><label>Time zone</label><select "
@@ -3213,6 +3233,24 @@ const char* handle_config_post(const char* body)
         }
     }
 
+    if (get_form_value(body, "env_temp_offset", value, sizeof(value)))
+    {
+        if (!environment_calibration::parse_temperature_offset(
+                value, &cfg.environment_temperature_offset_deci_celsius))
+        {
+            std::printf("Web config save rejected: invalid temperature offset '%s'\n", value);
+            return "Configuration not saved: temperature offset must be -10.0 to 10.0 degrees, "
+                   "with at most one decimal place.";
+        }
+    }
+    if (get_form_value(body, "env_height", value, sizeof(value)))
+    {
+        if (!environment_calibration::parse_height(value, &cfg.environment_height_m))
+        {
+            std::printf("Web config save rejected: invalid height '%s'\n", value);
+            return "Configuration not saved: height must be -100 to 3000 metres.";
+        }
+    }
     if (get_form_value(body, "time_zone", value, sizeof(value)))
     {
         cfg.time_zone = parse_time_zone(value, cfg.time_zone);

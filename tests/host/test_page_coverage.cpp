@@ -166,6 +166,11 @@ void start_with_data()
     sensor.bme_temperature_centi_celsius = 2150;
     sensor.bme_humidity_milli_percent = 45200U;
     sensor.bme_pressure_pa = 101320U;
+    sensor.bme_raw_temperature_centi_celsius = 2480;
+    sensor.bme_raw_humidity_milli_percent = 37950U;
+    sensor.bme_raw_pressure_pa = 100190U;
+    sensor.temperature_offset_deci_celsius = -33;
+    sensor.height_m = 95;
     sensor.bme_last_read_ms = kCoverageNowMs - 5000U;
     sensor.air_quality_score_valid = true;
     sensor.air_quality_score = 97U;

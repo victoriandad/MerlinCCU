@@ -83,6 +83,7 @@ add_executable(MerlinCCU
     src/config/geo_coordinates.cpp
     src/display/display.cpp
     src/display/raster_builder.cpp
+    src/sensors/environment_calibration.cpp
     src/display/framebuffer.cpp
     src/display/alert_screens.cpp
     src/display/calendar_screens.cpp

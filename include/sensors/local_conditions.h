@@ -51,17 +51,32 @@ const char* empty_state_headline(BoardState state);
 /// look, or what happens next.
 const char* empty_state_hint(BoardState state);
 
-/// @brief Formats temperature, for example `21.50C`, or `-` with no reading.
+/// @brief Formats the calibrated room temperature, for example `21.50C`, or
+/// `-` with no reading.
 void format_temperature(const environment_sensor_manager::EnvironmentSensorStatus& status,
                         char* out, size_t out_size);
 
-/// @brief Formats relative humidity, for example `45.2%`, or `-`.
+/// @brief Formats the room's relative humidity, for example `45.2%`, or `-`.
 void format_humidity(const environment_sensor_manager::EnvironmentSensorStatus& status, char* out,
                      size_t out_size);
 
-/// @brief Formats station pressure in hPa, for example `1013.2hPa`, or `-`.
+/// @brief Formats pressure in hPa, for example `1013.2hPa`, or `-`: sea-level
+/// pressure once the unit's height is set, station pressure until then.
 void format_pressure(const environment_sensor_manager::EnvironmentSensorStatus& status, char* out,
                      size_t out_size);
+
+/// @brief As `format_temperature()`, but the sensor's own reading before
+/// calibration, for Status Sensors.
+void format_raw_temperature(const environment_sensor_manager::EnvironmentSensorStatus& status,
+                            char* out, size_t out_size);
+
+/// @brief As `format_humidity()`, before calibration.
+void format_raw_humidity(const environment_sensor_manager::EnvironmentSensorStatus& status,
+                         char* out, size_t out_size);
+
+/// @brief As `format_pressure()`, before reduction to sea level.
+void format_raw_pressure(const environment_sensor_manager::EnvironmentSensorStatus& status,
+                         char* out, size_t out_size);
 
 /// @brief Formats the VOC-change band, for example `STABLE`; `-` with no
 /// reading, or `ERR` after a failed read.
