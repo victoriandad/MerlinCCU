@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 
 /// @brief Per-unit correction of the BME280's readings to the room's.
 /// @details The sensor sits beside the Pico, whose processor and Wi-Fi warm it
@@ -52,6 +53,25 @@ Reading apply(const Reading& raw, const Calibration& calibration);
 /// degrees with at most one decimal place, within the allowed range.
 /// @return False, leaving `out` alone, for anything else.
 bool parse_temperature_offset(const char* text, int16_t* out_deci_celsius);
+
+/// @brief Range of a reference thermometer reading, tenths of a degree: any
+/// room a unit could be in.
+inline constexpr int16_t kMinReferenceDeciCelsius = -300;
+inline constexpr int16_t kMaxReferenceDeciCelsius = 500;
+
+/// @brief Parses a trusted thermometer's reading such as `19.5`, in degrees
+/// with at most one decimal place, within the reference range.
+/// @return False, leaving `out` alone, for anything else.
+bool parse_reference_temperature(const char* text, int16_t* out_deci_celsius);
+
+/// @brief Works out the offset that makes the sensor read the reference, so
+/// the user enters the thermometer's reading rather than a difference.
+/// @param reference_deci_celsius The thermometer, tenths of a degree.
+/// @param sensor_centi_celsius The sensor's own reading now, hundredths.
+/// @return The offset in tenths, rounded to the nearest; none when it would
+/// fall outside the allowed offset range (a wrong reading, or a sensor fault).
+std::optional<int16_t> offset_from_reference(int16_t reference_deci_celsius,
+                                             int32_t sensor_centi_celsius);
 
 /// @brief Parses a whole-metre height such as `95` or `-2`, within range.
 /// @return False, leaving `out` alone, for anything else.

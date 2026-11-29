@@ -24,22 +24,32 @@ page, under **Room Sensor**, correct those readings to the room's (#157).
 
 | Setting | Range | Effect |
 | --- | --- | --- |
+| Thermometer reads | -30.0 to 50.0 C, one decimal | Not stored: on save, the unit sets the offset that makes its sensor read this. |
 | Temperature offset | -10.0 to 10.0 C, one decimal | Added to the sensor's temperature. Humidity is recomputed from it. |
 | Height above sea level | -100 to 3000 m | Reduces pressure to sea level (standard atmosphere). 0 leaves it as measured. |
 
-Both apply at the next reading, without a restart.
+Both stored settings apply at the next reading, without a restart.
 
 ## How to calibrate
 
 1. Put a thermometer you trust beside the unit, where it will live, and
    leave both for at least an hour so the board reaches a steady
    temperature.
-2. Read the sensor's own value on **STATUS > SENSORS** (`ENV TEMP`).
-3. Enter the thermometer's reading minus `ENV TEMP` as the offset, e.g.
-   19.5 - 22.8 = -3.3.
-4. Enter the unit's height above sea level, from a map or a postcode
-   elevation lookup. Check: **LOCAL CONDITIONS** pressure should now be
-   within a hPa or two of the Met Office figure for the area.
+2. On `/config`, enter the thermometer's reading in **Thermometer reads**
+   and save. The unit compares it with its sensor's reading at that moment
+   and stores the offset, which then shows in **Temperature offset**. It
+   refuses a reading more than 10 degrees from the sensor's. The offset can
+   also be typed in directly; leave Thermometer reads blank to keep it.
+3. For the height, pick the place in **Location** (the height fills itself
+   in) or press **Find from location**, then save. The browser looks the
+   height up in Open-Meteo's elevation model for the saved coordinates, as
+   it does for the place search; the unit itself needs no internet. Check:
+   **LOCAL CONDITIONS** pressure should be within a hPa or two of the Met
+   Office figure for the area.
+
+The Location holds town-level coordinates, so the height is the ground
+there, give or take; 10 m is about 1 hPa. A house on a hill well away from
+the town centre may want the height typed in.
 
 Recheck the offset whenever the build changes: a case, the panel's heat, or
 moving the sensor away from the Pico all change it. Moving the sensor board
@@ -49,7 +59,7 @@ moving the sensor away from the Pico all change it. Moving the sensor board
 
 - **STATUS > SENSORS** shows the sensor's own readings (`ENV TEMP`,
   `ENV HUM`, `ENV PRESS`) and the calibration (`ENV OFFSET`, `ENV HEIGHT`),
-  so the hardware can be checked and the offset worked out.
+  so the hardware can be checked.
 - **LOCAL CONDITIONS**, its graphs and the local pressure alert use the
   corrected room values. Graph points recorded before a change keep the
   calibration they were recorded with.

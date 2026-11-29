@@ -62,6 +62,49 @@ size_t read_signed_whole(const char* text, size_t max_digits, bool* negative, in
     return i;
 }
 
+/// @brief Parses signed degrees with at most one decimal into tenths within
+/// [min_value, max_value], leaving out alone on failure.
+bool parse_tenths(const char* text, int16_t min_value, int16_t max_value, int16_t* out)
+{
+    if (text == nullptr || out == nullptr)
+    {
+        return false;
+    }
+
+    constexpr size_t kMaxWholeDigits = 3U;
+    bool negative = false;
+    int32_t whole = 0;
+    size_t i = read_signed_whole(text, kMaxWholeDigits, &negative, &whole);
+    if (i == 0U)
+    {
+        return false;
+    }
+
+    int32_t tenths = 0;
+    if (text[i] == '.')
+    {
+        ++i;
+        if (text[i] >= '0' && text[i] <= '9')
+        {
+            tenths = text[i] - '0';
+            ++i;
+        }
+    }
+    if (text[i] != '\0')
+    {
+        return false;
+    }
+
+    const int32_t magnitude = (whole * 10) + tenths;
+    const int32_t value = negative ? -magnitude : magnitude;
+    if (value < min_value || value > max_value)
+    {
+        return false;
+    }
+    *out = static_cast<int16_t>(value);
+    return true;
+}
+
 } // namespace
 
 Reading apply(const Reading& raw, const Calibration& calibration)
@@ -97,43 +140,31 @@ Reading apply(const Reading& raw, const Calibration& calibration)
 
 bool parse_temperature_offset(const char* text, int16_t* out_deci_celsius)
 {
-    if (text == nullptr || out_deci_celsius == nullptr)
-    {
-        return false;
-    }
+    return parse_tenths(text, kMinTemperatureOffsetDeciCelsius, kMaxTemperatureOffsetDeciCelsius,
+                        out_deci_celsius);
+}
 
-    constexpr size_t kMaxWholeDigits = 3U;
-    bool negative = false;
-    int32_t whole = 0;
-    size_t i = read_signed_whole(text, kMaxWholeDigits, &negative, &whole);
-    if (i == 0U)
-    {
-        return false;
-    }
+bool parse_reference_temperature(const char* text, int16_t* out_deci_celsius)
+{
+    return parse_tenths(text, kMinReferenceDeciCelsius, kMaxReferenceDeciCelsius,
+                        out_deci_celsius);
+}
 
-    int32_t tenths = 0;
-    if (text[i] == '.')
+std::optional<int16_t> offset_from_reference(int16_t reference_deci_celsius,
+                                             int32_t sensor_centi_celsius)
+{
+    // Rounded half away from zero to the tenth the offset is stored in.
+    const int32_t difference_centi =
+        (static_cast<int32_t>(reference_deci_celsius) * kCentiPerDeci) - sensor_centi_celsius;
+    const int32_t half = kCentiPerDeci / 2;
+    const int32_t offset = (difference_centi >= 0 ? difference_centi + half
+                                                  : difference_centi - half) /
+                           kCentiPerDeci;
+    if (offset < kMinTemperatureOffsetDeciCelsius || offset > kMaxTemperatureOffsetDeciCelsius)
     {
-        ++i;
-        if (text[i] >= '0' && text[i] <= '9')
-        {
-            tenths = text[i] - '0';
-            ++i;
-        }
+        return std::nullopt;
     }
-    if (text[i] != '\0')
-    {
-        return false;
-    }
-
-    const int32_t magnitude = (whole * 10) + tenths;
-    const int32_t value = negative ? -magnitude : magnitude;
-    if (value < kMinTemperatureOffsetDeciCelsius || value > kMaxTemperatureOffsetDeciCelsius)
-    {
-        return false;
-    }
-    *out_deci_celsius = static_cast<int16_t>(value);
-    return true;
+    return static_cast<int16_t>(offset);
 }
 
 bool parse_height(const char* text, int16_t* out_metres)

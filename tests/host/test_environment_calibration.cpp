@@ -84,6 +84,28 @@ HOST_TEST(temperature_offset_rejects_bad_text_and_keeps_the_old_value)
     EXPECT_EQ(value, 7);
 }
 
+HOST_TEST(offset_is_worked_out_from_a_thermometer_reading)
+{
+    // The bench case: thermostat 19.5 C, sensor 22.77 C.
+    EXPECT_TRUE(environment_calibration::offset_from_reference(195, 2277) == int16_t{-33});
+    EXPECT_TRUE(environment_calibration::offset_from_reference(200, 1950) == int16_t{5});
+    EXPECT_TRUE(environment_calibration::offset_from_reference(195, 2274) == int16_t{-32});
+    // A 12 C difference is a wrong reading or a fault, not self-heating.
+    EXPECT_FALSE(environment_calibration::offset_from_reference(100, 2277).has_value());
+}
+
+HOST_TEST(reference_temperature_parses_a_room_reading)
+{
+    int16_t value = 0;
+    EXPECT_TRUE(environment_calibration::parse_reference_temperature("19.5", &value));
+    EXPECT_EQ(value, 195);
+    EXPECT_TRUE(environment_calibration::parse_reference_temperature("-5", &value));
+    EXPECT_EQ(value, -50);
+    EXPECT_FALSE(environment_calibration::parse_reference_temperature("51", &value));
+    EXPECT_FALSE(environment_calibration::parse_reference_temperature("19.55", &value));
+    EXPECT_EQ(value, -50);
+}
+
 HOST_TEST(height_parses_whole_metres_in_range)
 {
     int16_t value = 0;
