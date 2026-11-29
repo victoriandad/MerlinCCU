@@ -1270,7 +1270,7 @@ void build_config_page(const char* message)
         cursor, remaining,
         "<section class=\"card\"><h2>Room Sensor</h2><div class=\"row\"><div><label>Temperature "
         "offset (&#176;C)</label><input name=\"env_temp_offset\" inputmode=\"decimal\" "
-        "maxlength=\"6\" value=\"%s\" pattern=\"[+-]?[0-9]{1,2}(\\.[0-9])?\"></div><div><label>"
+        "maxlength=\"6\" value=\"%s\"></div><div><label>"
         "Height above sea level (m)</label><input name=\"env_height\" type=\"number\" min=\"%d\" "
         "max=\"%d\" inputmode=\"numeric\" value=\"%d\"></div></div><p class=\"hint\">The "
         "offset is added to the sensor's temperature: with the unit settled in place for an "
