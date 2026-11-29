@@ -147,8 +147,9 @@ follow the measurement, not precede it.
 
 Current raster buffers (`src/display/display.cpp`, sized from
 `include/config/panel_config.h`): 384 pixels/line x 262 lines, packed 8
-nibbles/word = 25,152 words = **100,608 bytes per raster buffer**, and the
-scanout path keeps two (front/back) for tear-free swaps = **~196 KiB total**,
+nibbles/word = 25,152 words = **100,608 bytes per raster buffer**. The
+scanout path kept two (front/back) for tear-free swaps until #213, which
+updates a single raster in place instead; it now holds **one, ~98 KiB**,
 against the Pico 2's 520 KiB SRAM.
 
 This matters for temporal dithering specifically: the existing architecture
@@ -156,8 +157,8 @@ regenerates one full raster from the UI framebuffer per `present()` call and
 hands it to DMA to replay continuously — there is deliberately no CPU
 involvement in steady-state scanout. Extending that model to N alternating
 temporal sub-frames means keeping N precomputed raster buffers and cycling
-which one DMA points to at each frame boundary (consistent with the existing
-double-buffer swap mechanism), at a cost of roughly another 98 KiB of SRAM
+which one DMA points to at each frame boundary (as the double-buffer swap
+before #213 did), at a cost of roughly another 98 KiB of SRAM
 per additional temporal phase. That is a real constraint alongside whatever
 lwIP/mbedtls/UI state the rest of the firmware needs, and is a good input for
 issue #15 (RAM/size budget tracking).

@@ -16,12 +16,11 @@ void init(PIO pio, uint sm, uint offset, uint pin_base);
 /// @details This is useful for timing sweeps while keeping the display content static.
 void set_clkdiv(float clkdiv);
 
-/// @brief Queues one UI framebuffer for display.
-/// @details The caller supplies a portrait-oriented UI framebuffer. This module
-/// converts it into the panel's native electrical scan order and arranges for
-/// the new raster to be adopted at a safe frame boundary. If a previously
-/// queued raster has not yet been adopted, this call is skipped rather than
-/// risking a torn buffer handed to DMA mid-swap — see `present_skipped_count()`.
+/// @brief Shows one UI framebuffer on the panel.
+/// @details The caller supplies a portrait-oriented UI framebuffer. Its pixels
+/// are written straight into the single raster DMA is scanning, in the panel's
+/// native scan order, leaving the sync bits untouched (see
+/// `raster::write_video()`). The screen changes within one scan, about 3.4 ms.
 void present(const uint8_t* ui_fb);
 
 /// @brief Returns the number of physical frame-boundary interrupts observed.
@@ -32,16 +31,10 @@ void present(const uint8_t* ui_fb);
 uint32_t frame_count();
 
 /// @brief Returns how long the most recent raster rebuild took, in microseconds.
-/// @details Measures `rebuild_raster_from_fb` inside `present()`. Used to
+/// @details Measures `raster::write_video()` inside `present()`. Used to
 /// estimate whether a per-frame raster regeneration scheme (temporal
 /// dithering, dirty-line redraw) could fit inside one physical frame period.
 uint32_t last_rebuild_us();
-
-/// @brief Returns how many `present()` calls were skipped because a
-/// previously queued raster had not yet been adopted.
-/// @details A high count relative to `frame_count()` means callers are
-/// presenting faster than the panel can adopt frames.
-uint32_t present_skipped_count();
 
 /// @brief Returns the scanout frame rate the current clocks should produce.
 /// @details Derived from `clk_sys`, the active PIO clock divider and the raster

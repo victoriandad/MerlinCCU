@@ -17,6 +17,18 @@ quickly without relying only on photographs of the physical panel.
 - No clipped text at the right edge.
 - No overlap between rows, footer text, and softkeys.
 
+## Physical Panel Scanout
+
+Checked on the real EL panel, not the web preview. The panel is scanned from
+one raster that `present()` rewrites in place (#213).
+
+- Page changes, the screen savers and the temporal-dither test page show no
+  tearing, split frames or stray lines.
+- The panel's sync stays stable: no rolling, jitter or blank flashes while
+  pages change rapidly.
+- `RASTER BUILD` on the Resources page stays below one scan (about 3,400 us).
+- The `DISPLAY LAG` alert stays quiet.
+
 ## Page Checks
 
 ## Home Assistant Status Page

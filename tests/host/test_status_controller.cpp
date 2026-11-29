@@ -144,17 +144,16 @@ HOST_TEST(set_stack_status_change_detection_covers_free_bytes)
     EXPECT_TRUE(status_controller::set_stack_status(state, status));
 }
 
-HOST_TEST(set_display_timing_status_change_detection_covers_present_skipped_count)
+HOST_TEST(set_display_timing_status_change_detection_covers_rebuild_time)
 {
     ConsoleState state = {};
     DisplayTimingStatus status = {};
     status.valid = true;
     status.frame_rate_hz = 30U;
     status.last_rebuild_us = 1000U;
-    status.present_skipped_count = 0U;
     EXPECT_TRUE(status_controller::set_display_timing_status(state, status));
     EXPECT_FALSE(status_controller::set_display_timing_status(state, status));
 
-    status.present_skipped_count = 1U;
+    status.last_rebuild_us = 1001U;
     EXPECT_TRUE(status_controller::set_display_timing_status(state, status));
 }

@@ -425,7 +425,6 @@ void draw_status_resources_page(uint8_t* fb, const ConsoleState& console_state)
     char loop_sample_text[16] = {};
     char frame_rate_text[16] = {};
     char rebuild_time_text[16] = {};
-    char present_skipped_text[16] = {};
     char heap_text[16] = {};
     char stack_text[16] = {};
     build_kib_text(program_flash, program_flash_text, sizeof(program_flash_text));
@@ -497,9 +496,6 @@ void draw_status_resources_page(uint8_t* fb, const ConsoleState& console_state)
         std::snprintf(frame_rate_text, sizeof(frame_rate_text), "-");
         std::snprintf(rebuild_time_text, sizeof(rebuild_time_text), "-");
     }
-    std::snprintf(present_skipped_text, sizeof(present_skipped_text), "%lu",
-                  static_cast<unsigned long>(
-                      console_state.display_timing_status.present_skipped_count));
 
     draw_resource_bar(fb, kResourceBarX, kFlashBarY, kResourceBarWidth, kResourceBarHeight,
                       program_flash, flash_budget, "PROGRAM FLASH", flash_value_text);
@@ -516,7 +512,6 @@ void draw_status_resources_page(uint8_t* fb, const ConsoleState& console_state)
         {"LOOP SAMPLE", loop_sample_text},
         {"FRAME RATE", frame_rate_text},
         {"RASTER BUILD", rebuild_time_text},
-        {"PRESENT SKIP", present_skipped_text},
         {"HEAP LIVE", heap_text},
         {"STACK FREE", stack_text},
     };

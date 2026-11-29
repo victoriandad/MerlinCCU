@@ -61,7 +61,7 @@ that conversion in PIO or DMA:
 - DMA is a byte/word mover — chaining, reloading, sniffing — with no
   per-pixel compare-and-branch capability.
 
-So the per-pixel decision has to be CPU work, same as `rebuild_raster_from_fb`
+So the per-pixel decision has to be CPU work, same as `raster::write_video()`
 does today for content changes. The question is which core does it, and how
 often.
 
@@ -98,8 +98,9 @@ the exception.
   "small queues or mailboxes containing immutable snapshots" pattern
   `docs/architecture.md` already prescribes for cross-core communication.
 - **Core 1**: a tight, dedicated loop. Wait for the frame-boundary signal,
-  rebuild only the dirty raster lines (not the full ~98 KB buffer) into the
-  back raster buffer, done. No other responsibilities.
+  rebuild only the dirty raster lines (not the full ~98 KB buffer) in place
+  in the single live raster (#213 shows VID-only word stores are safe
+  against DMA), done. No other responsibilities.
 - **Frame-boundary signaling**: either route the DMA control-channel IRQ to
   fire on core 1 directly (RP2350 IRQ enables are per-core), or have core
   0's existing ISR push a signal through the inter-core FIFO. FIFO latency
@@ -135,7 +136,7 @@ now, gate it — tracked as #55:
    panel's 75 Hz ceiling.
 2. **Raster rebuild time.** Instrumented in this same change
    (`display::last_rebuild_us()`, timed around the existing
-   `rebuild_raster_from_fb` call in `present()`, shown as `RASTER BUILD` on
+   `raster::write_video()` call in `present()`, shown as `RASTER BUILD` on
    the Resources status page). A full-buffer rebuild today only happens on
    content change, not every frame — but its duration is a solid proxy for
    how expensive a per-frame dirty-line rebuild would be, scaled down by
