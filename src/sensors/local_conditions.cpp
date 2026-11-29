@@ -24,10 +24,10 @@ bool bme_reading_present(const EnvironmentSensorStatus& status)
     return status.enabled && status.bme_reading_valid;
 }
 
-/// @brief True when the VOC-change score is usable.
+/// @brief True when the VOC Index is usable.
 bool voc_reading_present(const EnvironmentSensorStatus& status)
 {
-    return status.enabled && status.air_quality_score_valid;
+    return status.enabled && status.voc_index_valid;
 }
 
 } // namespace
@@ -78,7 +78,9 @@ bool metric_has_data(LocalConditionMetric metric, const EnvironmentSensorStatus&
     case LocalConditionMetric::AirPressure:
         return status.bme_reading_valid || status.bme_history_count > 0U;
     case LocalConditionMetric::AirQuality:
-        return status.air_quality_score_valid || status.air_quality_history_count > 0U;
+        // A raw reading counts, so the hour of `Learning` shows as such.
+        return status.voc_index_valid || status.air_quality_raw_valid ||
+               status.air_quality_history_count > 0U;
     }
     return false;
 }
@@ -90,7 +92,7 @@ uint32_t last_reading_ms(const EnvironmentSensorStatus& status)
         return 0U;
     }
     return std::max(status.bme_reading_valid ? status.bme_last_read_ms : 0U,
-                    status.air_quality_score_valid ? status.air_quality_last_read_ms : 0U);
+                    status.voc_index_valid ? status.air_quality_last_read_ms : 0U);
 }
 
 bool reading_current(const EnvironmentSensorStatus& status)
@@ -225,20 +227,68 @@ void format_raw_pressure(const EnvironmentSensorStatus& status, char* out, size_
     }
 }
 
-void format_voc_change(const EnvironmentSensorStatus& status, char* out, size_t out_size)
+const char* voc_band_text(uint16_t voc_index)
+{
+    if (voc_index <= kVocFreshMaxIndex)
+    {
+        return "Fresh";
+    }
+    if (voc_index <= kVocNormalMaxIndex)
+    {
+        return "Normal";
+    }
+    if (voc_index <= kVocStaleMaxIndex)
+    {
+        return "Stale";
+    }
+    return "Poor";
+}
+
+namespace
+{
+
+/// @brief Writes the no-index text and returns false when there is no
+/// VOC Index to show: `Learning` while the sensor reads but the algorithm
+/// is starting up, `ERR` after a failed read, otherwise `-`.
+bool voc_value_ready(const EnvironmentSensorStatus& status, char* out, size_t out_size)
 {
     if (out == nullptr || out_size == 0U)
     {
-        return;
+        return false;
     }
-    if (!voc_reading_present(status))
+    if (voc_reading_present(status))
     {
-        std::snprintf(out, out_size, "%s",
-                      status.air_quality_read_error == kNoErrorCode ? kNoValueText : "ERR");
-        return;
+        return true;
     }
-    std::snprintf(out, out_size, "%s",
-                  environment_sensor_manager::air_quality_band_text(status.air_quality_score));
+    const char* text = kNoValueText;
+    if (status.enabled && status.air_quality_raw_valid)
+    {
+        text = "Learning";
+    }
+    else if (status.air_quality_read_error != kNoErrorCode)
+    {
+        text = "ERR";
+    }
+    std::snprintf(out, out_size, "%s", text);
+    return false;
+}
+
+} // namespace
+
+void format_air_quality(const EnvironmentSensorStatus& status, char* out, size_t out_size)
+{
+    if (voc_value_ready(status, out, out_size))
+    {
+        std::snprintf(out, out_size, "%s", voc_band_text(status.voc_index));
+    }
+}
+
+void format_voc_index(const EnvironmentSensorStatus& status, char* out, size_t out_size)
+{
+    if (voc_value_ready(status, out, out_size))
+    {
+        std::snprintf(out, out_size, "%u", static_cast<unsigned>(status.voc_index));
+    }
 }
 
 void format_metric(LocalConditionMetric metric, const EnvironmentSensorStatus& status, char* out,
@@ -256,7 +306,7 @@ void format_metric(LocalConditionMetric metric, const EnvironmentSensorStatus& s
         format_pressure(status, out, out_size);
         return;
     case LocalConditionMetric::AirQuality:
-        format_voc_change(status, out, out_size);
+        format_air_quality(status, out, out_size);
         return;
     }
     if (out != nullptr && out_size > 0U)

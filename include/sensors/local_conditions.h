@@ -78,10 +78,27 @@ void format_raw_humidity(const environment_sensor_manager::EnvironmentSensorStat
 void format_raw_pressure(const environment_sensor_manager::EnvironmentSensorStatus& status,
                          char* out, size_t out_size);
 
-/// @brief Formats the VOC-change band, for example `STABLE`; `-` with no
+/// @brief Upper bounds of the air-quality bands on Sensirion's VOC Index,
+/// where 100 is the room's usual air (#157). Above `kVocStaleMaxIndex` is
+/// Poor, and the VENTILATE alert watches for it.
+inline constexpr uint16_t kVocFreshMaxIndex = 79U;
+inline constexpr uint16_t kVocNormalMaxIndex = 150U;
+inline constexpr uint16_t kVocStaleMaxIndex = 250U;
+
+/// @brief The plain-words band for a VOC Index: `Fresh`, `Normal`, `Stale`
+/// or `Poor`.
+const char* voc_band_text(uint16_t voc_index);
+
+/// @brief Formats air quality as its band, for example `Normal`; `Learning`
+/// while the sensor reads but the index is still starting up, `-` with no
 /// reading, or `ERR` after a failed read.
-void format_voc_change(const environment_sensor_manager::EnvironmentSensorStatus& status,
-                       char* out, size_t out_size);
+void format_air_quality(const environment_sensor_manager::EnvironmentSensorStatus& status,
+                        char* out, size_t out_size);
+
+/// @brief Formats the VOC Index number, for example `112`, for Status
+/// Sensors; `Learning`, `-` or `ERR` as `format_air_quality()`.
+void format_voc_index(const environment_sensor_manager::EnvironmentSensorStatus& status,
+                      char* out, size_t out_size);
 
 /// @brief Formats `metric` with its own formatter above.
 void format_metric(LocalConditionMetric metric,

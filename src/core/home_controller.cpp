@@ -81,7 +81,7 @@ void build_local_conditions_softkeys(ConsoleState& console_state, SoftKeyMap& so
         {SoftKeyId::Left1, "TEMP", LocalConditionMetric::Temperature},
         {SoftKeyId::Left2, "HUMIDITY", LocalConditionMetric::Humidity},
         {SoftKeyId::Left3, "AIR PRESSURE", LocalConditionMetric::AirPressure},
-        {SoftKeyId::Left4, "VOC CHANGE", LocalConditionMetric::AirQuality},
+        {SoftKeyId::Left4, "AIR QUALITY", LocalConditionMetric::AirQuality},
     }};
     const auto& sensor = console_state.environment_sensor_status;
     for (const ReadingKey& reading : kReadingKeys)

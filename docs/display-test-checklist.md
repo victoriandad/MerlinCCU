@@ -101,7 +101,10 @@ one raster that `present()` rewrites in place (#213).
   pointing to Status > Sensors, all four reading keys are blank, and the
   `ENV SENSOR` alert is raised.
 - Before the first reading, the page shows `WAITING FOR SENSOR`.
-- With the board, `TEMP`, `HUMIDITY`, `AIR PRESSURE` and `VOC CHANGE` show the
+- `AIR QUALITY` reads `Learning` for about the first hour after a start, then
+  `Fresh`, `Normal`, `Stale` or `Poor` from the VOC Index (`ENV VOC` on
+  Status > Sensors: up to 79, 150, 250, above). Its graph runs 0-500.
+- With the board, `TEMP`, `HUMIDITY`, `AIR PRESSURE` and `AIR QUALITY` show the
   same values as the graph's current value, and the footer reads
   `Sensor board - LIVE`; unplugging the board turns it to `STALE` after about
   40 seconds.

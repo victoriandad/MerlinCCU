@@ -2,6 +2,7 @@
 
 #include <cstring>
 
+#include "local_conditions.h"
 #include "test_framework.h"
 
 using environment_calibration::apply;
@@ -117,6 +118,40 @@ HOST_TEST(height_parses_whole_metres_in_range)
     EXPECT_FALSE(environment_calibration::parse_height("95.5", &value));
     EXPECT_FALSE(environment_calibration::parse_height("", &value));
     EXPECT_EQ(value, -2);
+}
+
+HOST_TEST(voc_index_bands_read_in_plain_words)
+{
+    EXPECT_TRUE(std::strcmp(local_conditions::voc_band_text(1U), "Fresh") == 0);
+    EXPECT_TRUE(std::strcmp(local_conditions::voc_band_text(79U), "Fresh") == 0);
+    EXPECT_TRUE(std::strcmp(local_conditions::voc_band_text(80U), "Normal") == 0);
+    EXPECT_TRUE(std::strcmp(local_conditions::voc_band_text(150U), "Normal") == 0);
+    EXPECT_TRUE(std::strcmp(local_conditions::voc_band_text(151U), "Stale") == 0);
+    EXPECT_TRUE(std::strcmp(local_conditions::voc_band_text(250U), "Stale") == 0);
+    EXPECT_TRUE(std::strcmp(local_conditions::voc_band_text(251U), "Poor") == 0);
+    EXPECT_TRUE(std::strcmp(local_conditions::voc_band_text(500U), "Poor") == 0);
+}
+
+HOST_TEST(air_quality_shows_learning_until_the_index_starts)
+{
+    environment_sensor_manager::EnvironmentSensorStatus sensor = {};
+    sensor.enabled = true;
+    char text[16] = {};
+
+    local_conditions::format_air_quality(sensor, text, sizeof(text));
+    EXPECT_TRUE(std::strcmp(text, "-") == 0);
+
+    sensor.air_quality_raw_valid = true;
+    local_conditions::format_air_quality(sensor, text, sizeof(text));
+    EXPECT_TRUE(std::strcmp(text, "Learning") == 0);
+    EXPECT_TRUE(local_conditions::metric_has_data(LocalConditionMetric::AirQuality, sensor));
+
+    sensor.voc_index_valid = true;
+    sensor.voc_index = 112U;
+    local_conditions::format_air_quality(sensor, text, sizeof(text));
+    EXPECT_TRUE(std::strcmp(text, "Normal") == 0);
+    local_conditions::format_voc_index(sensor, text, sizeof(text));
+    EXPECT_TRUE(std::strcmp(text, "112") == 0);
 }
 
 HOST_TEST(temperature_offset_formats_with_one_decimal)

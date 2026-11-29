@@ -71,7 +71,6 @@ add_executable(host_tests
     golden_test_support.cpp
     stubs/time_manager_stub.cpp
     stubs/config_manager_stub.cpp
-    stubs/environment_sensor_manager_stub.cpp
     stubs/console_model_stub.cpp
     stubs/pinter_store_stub.cpp
     ${MERLIN_ROOT}/src/core/alert_ordering.cpp

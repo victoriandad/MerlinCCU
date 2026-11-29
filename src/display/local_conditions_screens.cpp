@@ -33,7 +33,7 @@ const char* local_condition_metric_text(LocalConditionMetric metric)
     case LocalConditionMetric::AirPressure:
         return "AIR PRESSURE";
     case LocalConditionMetric::AirQuality:
-        return "VOC CHANGE";
+        return "AIR QUALITY";
     }
 
     return "LOCAL";
@@ -52,7 +52,9 @@ struct LocalConditionGraphScale
 
 /// @brief Returns the fixed operator-facing graph range for one local metric.
 /// @details Fixed ranges make short histories readable and comparable. Pressure
-/// is displayed as local station pressure, not corrected sea-level pressure.
+/// is sea-level pressure once the unit's height is set (#157), station
+/// pressure until then. Air quality is the VOC Index, where 100 is the room's
+/// usual air; the top half of its 0-500 range is rarely reached indoors.
 LocalConditionGraphScale local_condition_graph_scale(LocalConditionMetric metric)
 {
     switch (metric)
@@ -64,7 +66,7 @@ LocalConditionGraphScale local_condition_graph_scale(LocalConditionMetric metric
     case LocalConditionMetric::AirPressure:
         return {95000, 100000, 105000, "950", "1000", "1050", "hPa"};
     case LocalConditionMetric::AirQuality:
-        return {0, 50, 100, "0", "50", "100", "VOC score"};
+        return {0, 250, 500, "0", "250", "500", "VOC index"};
     }
 
     return {0, 50, 100, "0", "50", "100", ""};
@@ -100,7 +102,7 @@ std::size_t copy_local_condition_history(
     case LocalConditionMetric::AirQuality:
         for (std::size_t i = 0; i < status.air_quality_history_count; ++i)
         {
-            out[i] = static_cast<int32_t>(status.air_quality_history_score[i]);
+            out[i] = static_cast<int32_t>(status.voc_index_history[i]);
         }
         return status.air_quality_history_count;
     }

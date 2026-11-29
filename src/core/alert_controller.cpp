@@ -9,6 +9,7 @@
 #include "alert_ordering.h"
 #include "config_manager.h"
 #include "console_controller_internal.h"
+#include "local_conditions.h"
 #include "softkey_builders.h"
 #include "weather_extremes.h"
 
@@ -36,6 +37,7 @@ bool g_wifi_connected_since_boot = false;
 /// One-second samples spent waiting for that first connection.
 uint8_t g_wifi_boot_samples = 0U;
 uint8_t g_keypad_fault_samples = 0U;
+uint16_t g_air_quality_poor_samples = 0U;
 uint8_t g_display_slow_frame_samples = 0U;
 uint32_t g_display_timing_last_sequence = 0U;
 /// Set once a second by mark_sample_due(); the next sync() counts it.
@@ -47,6 +49,10 @@ constexpr uint8_t kAlertRetryThreshold = 5U;
 constexpr uint8_t kConnectionGraceSamples = 30U;
 /// One-second samples the keypad must look shorted before KEYPAD is raised.
 constexpr uint8_t kKeypadFaultSamples = 5U;
+/// One-second samples the VOC Index must stay Poor before VENTILATE is
+/// raised: ten minutes, so a burst of cooking smell or a spray passes
+/// without one (#157).
+constexpr uint16_t kAirQualityPoorSamples = 600U;
 /// Scanout is counted as lagging when the measured frame-boundary rate falls
 /// below this share of the rate the clocks should give. The bench rate tracks
 /// the nominal one exactly (297 Hz on a Pico 2 W, issue #144), and a flash
@@ -118,6 +124,7 @@ constexpr bool detail_is_fixed(AlertCode code)
     case AlertCode::ShareDataUnavailable:
     case AlertCode::PinterScheduleConflict:
     case AlertCode::FirmwareUpdateRolledBack:
+    case AlertCode::AirQualityPoor:
         return true;
     case AlertCode::WeatherProviderWarning:
     case AlertCode::WeatherTemperatureWarning:
@@ -671,6 +678,19 @@ void count_sample(uint8_t& counter, bool failing, bool sample_due)
     }
 }
 
+/// @brief As above, for conditions that must hold longer than 255 samples.
+void count_sample(uint16_t& counter, bool failing, bool sample_due)
+{
+    if (!failing)
+    {
+        counter = 0U;
+    }
+    else if (sample_due && counter < UINT16_MAX)
+    {
+        ++counter;
+    }
+}
+
 } // namespace
 
 void mark_sample_due()
@@ -936,6 +956,17 @@ void sync(ConsoleState& console_state)
     set_alert_condition(console_state, AlertCode::LocalPressureStormWarning, pressure_storm_warning,
                         AlertSeverity::Warning, "STORM WARN",
                         pressure_storm_warning ? alert_detail_scratch : "");
+
+    const bool air_poor_now = environment_status.enabled && environment_status.voc_index_valid &&
+                              environment_status.voc_index > local_conditions::kVocStaleMaxIndex;
+    count_sample(g_air_quality_poor_samples, air_poor_now, sample_due);
+    static_assert(kAirQualityPoorSamples == 600U, "update VENTILATE's \"10 minutes\"");
+    set_alert_condition(
+        console_state, AlertCode::AirQualityPoor,
+        g_air_quality_poor_samples >= kAirQualityPoorSamples, AlertSeverity::Message, "VENTILATE",
+        "The air in this room has been poor for 10 minutes: cooking, cleaning products, paint "
+        "or similar.\nOpen a window or run an extractor fan.\nThis clears once the air "
+        "recovers.");
 
     const DisplayTimingStatus& display_timing = console_state.display_timing_status;
     const bool display_pipeline_lag = display_pipeline_lagging(display_timing);
@@ -1298,6 +1329,7 @@ void reset()
     g_wifi_connected_since_boot = false;
     g_wifi_boot_samples = 0U;
     g_keypad_fault_samples = 0U;
+    g_air_quality_poor_samples = 0U;
     g_display_slow_frame_samples = 0U;
     g_display_timing_last_sequence = 0U;
     g_sample_due = false;

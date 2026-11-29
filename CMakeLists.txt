@@ -133,6 +133,9 @@ add_executable(MerlinCCU
     # lwIP's MQTT client with a fix for topics split across TCP segments,
     # in place of the SDK's pico_lwip_mqtt (third_party/lwip/README.md).
     third_party/lwip/mqtt.c
+    # Sensirion's VOC Index algorithm for the SGP40, unmodified
+    # (third_party/sensirion_gas_index/README.md).
+    third_party/sensirion_gas_index/sensirion_gas_index_algorithm.c
 )
 
 pico_set_program_name(MerlinCCU "MerlinCCU")
@@ -204,6 +207,7 @@ target_include_directories(MerlinCCU PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}/include/network
     ${CMAKE_CURRENT_LIST_DIR}/include/sensors
     ${CMAKE_CURRENT_LIST_DIR}/config
+    ${CMAKE_CURRENT_LIST_DIR}/third_party/sensirion_gas_index
 )
 
 set_source_files_properties(

@@ -172,8 +172,9 @@ void start_with_data()
     sensor.temperature_offset_deci_celsius = -33;
     sensor.height_m = 95;
     sensor.bme_last_read_ms = kCoverageNowMs - 5000U;
-    sensor.air_quality_score_valid = true;
-    sensor.air_quality_score = 97U;
+    sensor.air_quality_raw_valid = true;
+    sensor.voc_index_valid = true;
+    sensor.voc_index = 112U;
     sensor.air_quality_last_read_ms = kCoverageNowMs - 5000U;
     sensor.bme_history_count = 48U;
     sensor.air_quality_history_count = 48U;
@@ -183,7 +184,7 @@ void start_with_data()
         sensor.bme_temperature_history_centi_celsius[i] = static_cast<int16_t>(2000 + (wave * 15));
         sensor.bme_humidity_history_centi_percent[i] = static_cast<uint16_t>(4500 + (wave * 40));
         sensor.bme_pressure_history_deci_hpa[i] = static_cast<uint16_t>(10130 + wave);
-        sensor.air_quality_history_score[i] = static_cast<uint8_t>(90 + (wave / 3));
+        sensor.voc_index_history[i] = static_cast<uint16_t>(100 + (wave * 6));
     }
     (void)console_controller::set_environment_sensor_status(sensor);
 

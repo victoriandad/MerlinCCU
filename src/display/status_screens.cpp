@@ -549,6 +549,8 @@ void draw_status_sensors_page(uint8_t* fb, const ConsoleState& console_state, ui
                                                        sizeof(offset_value_text));
     char sensor_offset_text[16] = {};
     std::snprintf(sensor_offset_text, sizeof(sensor_offset_text), "%sC", offset_value_text);
+    char sensor_voc_text[16] = {};
+    local_conditions::format_voc_index(sensor, sensor_voc_text, sizeof(sensor_voc_text));
     char sensor_height_text[16] = {};
     if (sensor.height_m == 0)
     {
@@ -592,6 +594,7 @@ void draw_status_sensors_page(uint8_t* fb, const ConsoleState& console_state, ui
         {"ENV TEMP", sensor_temperature_text},
         {"ENV HUM", sensor_humidity_text},
         {"ENV PRESS", sensor_pressure_text},
+        {"ENV VOC", sensor_voc_text},
         {"ENV OFFSET", sensor_offset_text},
         {"ENV HEIGHT", sensor_height_text},
         {"ENV ADDR", sensor_addresses_text},

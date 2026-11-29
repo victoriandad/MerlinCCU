@@ -67,5 +67,30 @@ moving the sensor away from the Pico all change it. Moving the sensor board
   temperature and humidity, because it sits in the same warm air. Its VOC
   index adjusts itself and needs no calibration.
 
+## Air quality (VOC Index)
+
+The SGP40 senses volatile organic compounds: what comes off cooking,
+cleaning products, paint, new furniture, air fresheners and people. It
+cannot say how much of any one gas there is, only whether the mix is more
+or less than usual. Sensirion's own algorithm
+(`third_party/sensirion_gas_index`) turns its signal into the **VOC Index**,
+1 to 500, where 100 is this room's average over about the last day. It
+learns each room by itself, and reads `Learning` for about an hour after a
+start.
+
+| VOC Index | AIR QUALITY shows |
+| --- | --- |
+| up to 79 | Fresh |
+| 80 to 150 | Normal |
+| 151 to 250 | Stale |
+| above 250 | Poor |
+
+Poor for 10 minutes raises the `VENTILATE` alert (`docs/alerts.md`), which
+clears once the air recovers. The number itself is `ENV VOC` on
+**STATUS > SENSORS** and the AIR QUALITY graph.
+
+It does not measure CO2, so a stuffy room full of people may read Normal. A
+CO2 sensor (such as a Sensirion SCD40) would be needed for that.
+
 The arithmetic is in `src/sensors/environment_calibration.cpp`, covered by
 `tests/host/test_environment_calibration.cpp`.
