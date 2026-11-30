@@ -9,9 +9,11 @@
 #include "environment_calibration.h"
 #include "hardware/i2c.h"
 #include "i2c_bus.h"
+#include "icm20948_motion_sensor.h"
 #include "pico/error.h"
 #include "pico/stdlib.h"
 #include "sgp40_air_quality_sensor.h"
+#include "tap_to_wake.h"
 
 // A C library whose header declares no C linkage of its own.
 extern "C"
@@ -43,11 +45,12 @@ struct ExpectedDevice
 
 inline constexpr uint8_t kBmeI2cAddress = 0x76U;
 inline constexpr uint8_t kSgp40I2cAddress = 0x59U;
+inline constexpr uint8_t kIcmI2cAddress = 0x68U;
 
 constexpr std::array<ExpectedDevice, kEnvironmentSensorDeviceCount> kWaveshareDevices = {{
     {EnvironmentSensorDevice::Tsl2591, 0x29U, "TSL2591"},
     {EnvironmentSensorDevice::Bme280OrBme680, kBmeI2cAddress, "BME280/BME680"},
-    {EnvironmentSensorDevice::Icm20948, 0x68U, "ICM20948"},
+    {EnvironmentSensorDevice::Icm20948, kIcmI2cAddress, "ICM20948"},
     {EnvironmentSensorDevice::Ltr390, 0x53U, "LTR390"},
     {EnvironmentSensorDevice::Sgp40, kSgp40I2cAddress, "SGP40"},
 }};
@@ -63,6 +66,22 @@ inline constexpr uint32_t kMillisecondsPerSecond = 1000U;
 sensors::I2cBus g_bus;
 sensors::BmeEnvironmentalSensor g_bme_sensor;
 sensors::Sgp40AirQualitySensor g_sgp40_sensor;
+sensors::Icm20948MotionSensor g_motion_sensor;
+
+// Tap to wake (#223). The tap latch is read every 40 ms: a tap wakes the
+// screen within about that. Each read took 0.44 ms on merlinccu1 at 100 kHz
+// I2C (2026-11-30), about 1% of the main loop's time.
+inline constexpr uint32_t kTapPollIntervalMs = 40U;
+// Taps in the first moments after a start are the filter settling.
+inline constexpr uint32_t kTapSettleMs = 200U;
+// A chip that would not start or stopped answering is tried again this often.
+inline constexpr uint32_t kTapRetryIntervalMs = 30000U;
+bool g_motion_started = false;
+TapToWake g_motion_setting = TapToWake::Off;
+absolute_time_t g_next_tap_poll_time{};
+absolute_time_t g_tap_settled_time{};
+absolute_time_t g_next_motion_start_time{};
+bool g_tap_pending = false;
 // Sensirion's VOC Index algorithm (#157), fed one raw SGP40 reading per
 // sample. Sensirion tested it at 1 s and 10 s intervals; ours is 10 s.
 GasIndexAlgorithmParams g_voc_algorithm{};
@@ -193,7 +212,8 @@ auto visible_state(const EnvironmentSensorStatus& status)
         status.bme_history_count, status.air_quality_raw_valid, status.air_quality_raw_signal,
         status.voc_index_valid, status.voc_index, status.air_quality_last_read_ms,
         status.air_quality_read_error,
-        status.air_quality_history_count, g_history_revision, detected_device_mask(status));
+        status.air_quality_history_count, g_history_revision, detected_device_mask(status),
+        status.tap_setting, status.tap_listening, status.tap_error, status.last_tap_ms);
 }
 
 /// @brief Converts the concrete BME probe result into the public manager status enum.
@@ -542,6 +562,109 @@ bool scan_expected_devices()
     return changed;
 }
 
+/// @brief True once `deadline` has passed.
+bool reached(absolute_time_t now, absolute_time_t deadline)
+{
+    return absolute_time_diff_us(now, deadline) <= 0;
+}
+
+/// @brief True when the last discovery scan found `device`.
+bool device_detected(EnvironmentSensorDevice device)
+{
+    return std::any_of(g_status.devices.begin(), g_status.devices.end(),
+                       [device](const EnvironmentSensorPresence& presence)
+                       { return presence.device == device && presence.detected; });
+}
+
+/// @brief Stops listening after `error`, and tries again later.
+void motion_failed(int error, absolute_time_t now)
+{
+    std::printf("Tap to wake: motion sensor error %d\n", error);
+    g_motion_started = false;
+    g_status.tap_listening = false;
+    g_status.tap_error = error;
+    g_next_motion_start_time = delayed_by_ms(now, kTapRetryIntervalMs);
+}
+
+/// @brief Starts, retunes, stops and polls the motion sensor for taps (#223).
+/// @details Follows the saved setting at every call, so a change on the web
+/// page applies without a restart. With the setting Off, or no motion sensor
+/// found, the chip is not read at all.
+/// @return True when the tap state shown on Status Sensors changed.
+bool update_tap_to_wake(absolute_time_t now)
+{
+    const auto before =
+        std::make_tuple(g_status.tap_setting, g_status.tap_listening, g_status.tap_error,
+                        g_status.last_tap_ms);
+    const TapToWake setting = config_manager::settings().tap_to_wake;
+    g_status.tap_setting = setting;
+
+    if (setting == TapToWake::Off || !device_detected(EnvironmentSensorDevice::Icm20948))
+    {
+        if (g_motion_started)
+        {
+            // Asleep, it draws almost nothing; a failure here only means the
+            // chip is gone, which the scan reports.
+            (void)g_motion_sensor.stop();
+            g_motion_started = false;
+        }
+        g_status.tap_listening = false;
+        g_status.tap_error = PICO_ERROR_NONE;
+        g_tap_pending = false;
+    }
+    else if (!g_motion_started)
+    {
+        if (reached(now, g_next_motion_start_time))
+        {
+            const int result = g_motion_sensor.start(tap_to_wake::threshold_milli_g(setting));
+            if (result != PICO_ERROR_NONE)
+            {
+                motion_failed(result, now);
+            }
+            else
+            {
+                std::printf("Tap to wake: listening at %s\n", tap_to_wake::name(setting));
+                g_motion_started = true;
+                g_motion_setting = setting;
+                g_status.tap_listening = true;
+                g_status.tap_error = PICO_ERROR_NONE;
+                g_tap_settled_time = delayed_by_ms(now, kTapSettleMs);
+                g_next_tap_poll_time = now;
+            }
+        }
+    }
+    else if (setting != g_motion_setting)
+    {
+        const int result = g_motion_sensor.set_threshold(tap_to_wake::threshold_milli_g(setting));
+        if (result != PICO_ERROR_NONE)
+        {
+            motion_failed(result, now);
+        }
+        else
+        {
+            g_motion_setting = setting;
+        }
+    }
+    else if (reached(now, g_next_tap_poll_time))
+    {
+        g_next_tap_poll_time = delayed_by_ms(now, kTapPollIntervalMs);
+        const int result = g_motion_sensor.poll_tap();
+        if (result < 0)
+        {
+            motion_failed(result, now);
+        }
+        else if (result == 1 && reached(now, g_tap_settled_time))
+        {
+            g_tap_pending = true;
+            // 0 means no tap yet, so a tap in the first millisecond reads 1.
+            g_status.last_tap_ms = std::max<uint32_t>(to_ms_since_boot(now), 1U);
+        }
+    }
+
+    return before != std::make_tuple(g_status.tap_setting, g_status.tap_listening,
+                                     g_status.tap_error, g_status.last_tap_ms);
+}
+
 } // namespace
 
 void init()
@@ -560,6 +683,7 @@ void init()
     // the one-byte probe timeout.
     g_bme_sensor.configure(&g_bus, kBmeI2cAddress, kSensorRegisterTimeoutUs);
     g_sgp40_sensor.configure(&g_bus, kSgp40I2cAddress, kSgp40RegisterTimeoutUs);
+    g_motion_sensor.configure(&g_bus, kIcmI2cAddress, kSensorRegisterTimeoutUs);
     GasIndexAlgorithm_init_with_sampling_interval(
         &g_voc_algorithm, GasIndexAlgorithm_ALGORITHM_TYPE_VOC,
         static_cast<float>(kLocalConditionSampleIntervalMs / kMillisecondsPerSecond));
@@ -595,23 +719,30 @@ bool update()
     }
 
     const absolute_time_t now = get_absolute_time();
-    const bool scan_due = absolute_time_diff_us(now, g_next_scan_time) <= 0;
-    const bool local_condition_sample_due =
-        absolute_time_diff_us(now, g_next_local_condition_sample_time) <= 0;
+    const bool tap_changed = update_tap_to_wake(now);
+    const bool scan_due = reached(now, g_next_scan_time);
+    const bool local_condition_sample_due = reached(now, g_next_local_condition_sample_time);
     if (!g_scan_requested && !scan_due && !local_condition_sample_due)
     {
-        return false;
+        return tap_changed;
     }
 
     if (g_scan_requested || scan_due)
     {
         g_scan_requested = false;
-        return scan_expected_devices();
+        return scan_expected_devices() || tap_changed;
     }
 
     const bool changed = sample_local_conditions(g_status, to_ms_since_boot(now));
     g_next_local_condition_sample_time = make_timeout_time_ms(kLocalConditionSampleIntervalMs);
-    return changed;
+    return changed || tap_changed;
+}
+
+bool consume_tap()
+{
+    const bool tapped = g_tap_pending;
+    g_tap_pending = false;
+    return tapped;
 }
 
 void request_scan()

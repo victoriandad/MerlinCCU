@@ -1278,6 +1278,9 @@ EnvironmentSensorStatus make_live_sensor(uint16_t history_points)
     sensor.voc_index_valid = true;
     sensor.voc_index = 112U;
     sensor.air_quality_last_read_ms = kSensorTestNowMs - 5000U;
+    sensor.tap_setting = TapToWake::Medium;
+    sensor.tap_listening = true;
+    sensor.last_tap_ms = kSensorTestNowMs - 120000U;
     sensor.bme_history_count = history_points;
     sensor.air_quality_history_count = history_points;
     for (uint16_t i = 0U; i < history_points; ++i)

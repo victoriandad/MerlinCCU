@@ -3,6 +3,7 @@
 #include <cstring>
 
 #include "local_conditions.h"
+#include "tap_to_wake.h"
 #include "test_framework.h"
 
 using environment_calibration::apply;
@@ -193,6 +194,29 @@ HOST_TEST(home_assistant_states_are_bare_numbers_or_none)
 
     sensor.enabled = false;
     EXPECT_TRUE(std::strcmp(state(RoomReading::Humidity), "None") == 0);
+}
+
+HOST_TEST(tap_to_wake_settings_round_trip_through_the_form)
+{
+    for (const TapToWake setting : tap_to_wake::kSettings)
+    {
+        const std::optional<TapToWake> parsed = tap_to_wake::parse(tap_to_wake::token(setting));
+        EXPECT_TRUE(parsed.has_value() && *parsed == setting);
+    }
+    EXPECT_FALSE(tap_to_wake::parse("Medium").has_value());
+    EXPECT_FALSE(tap_to_wake::parse("").has_value());
+    EXPECT_TRUE(std::strcmp(tap_to_wake::name(TapToWake::Medium), "Medium") == 0);
+}
+
+HOST_TEST(tap_to_wake_high_needs_the_lightest_tap)
+{
+    EXPECT_EQ(tap_to_wake::threshold_milli_g(TapToWake::Off), 0U);
+    EXPECT_TRUE(tap_to_wake::threshold_milli_g(TapToWake::High) <
+                tap_to_wake::threshold_milli_g(TapToWake::Medium));
+    EXPECT_TRUE(tap_to_wake::threshold_milli_g(TapToWake::Medium) <
+                tap_to_wake::threshold_milli_g(TapToWake::Low));
+    // The chip's comparator tops out at 1020 mg.
+    EXPECT_TRUE(tap_to_wake::threshold_milli_g(TapToWake::Low) <= 1020U);
 }
 
 HOST_TEST(temperature_offset_formats_with_one_decimal)

@@ -503,8 +503,11 @@ int main()
             (event.type == ButtonEventType::Pressed) || web_user_activity ||
             (input::keypad_monitor_status().active_count > 0);
         bool console_changed = false;
+        // A tap on the unit (#223) only wakes the screen; on an awake screen
+        // it is dropped, so it never counts as a key press.
+        const bool tapped = environment_sensor_manager::consume_tap();
 
-        if (active_mode == ScreenMode::LifeScreensaver && any_key_activity)
+        if (active_mode == ScreenMode::LifeScreensaver && (any_key_activity || tapped))
         {
             active_mode = ScreenMode::Menu;
             last_user_activity = get_absolute_time();

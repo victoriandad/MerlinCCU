@@ -4,6 +4,17 @@
 #include <cstddef>
 #include <cstdint>
 
+/// @brief How hard a tap on the unit must be to wake the screen (#223).
+/// @details Stored in the settings. Medium is 0 so settings saved before the
+/// option existed, which migrate with it zeroed, wake on a firm tap.
+enum class TapToWake : uint8_t
+{
+    Medium = 0,
+    Low,
+    High,
+    Off,
+};
+
 /// @brief Owns discovery state for the optional Waveshare Pico environment board.
 /// @details Full sensor drivers will stay behind this manager. The UI should
 /// consume compact snapshots from here rather than storing raw histories or
@@ -138,6 +149,13 @@ struct EnvironmentSensorStatus
     uint16_t air_quality_history_count;
     /// @brief Rolling five-minute average VOC Index history.
     std::array<uint16_t, kLocalConditionHistoryPointCount> voc_index_history;
+    /// @brief Tap to wake (#223): the setting in force, whether the motion
+    /// sensor is listening for taps, the error that stopped it starting or
+    /// reading (0 for none), and the uptime of the last tap (0 for none).
+    TapToWake tap_setting;
+    bool tap_listening;
+    int tap_error;
+    uint32_t last_tap_ms;
 };
 
 /// @brief Initialises the optional I2C environment sensor bus.
@@ -146,6 +164,10 @@ void init();
 /// @brief Advances deferred discovery work.
 /// @return `true` when the externally visible discovery state changed.
 bool update();
+
+/// @brief Returns and clears whether the unit was tapped since the last call.
+/// @details Only taps at the saved tap-to-wake setting count (#223).
+bool consume_tap();
 
 /// @brief Requests a scan on the next call to `update()`.
 void request_scan();

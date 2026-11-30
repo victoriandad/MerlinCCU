@@ -30,6 +30,7 @@ using config_persistence::LegacyConfigSlotV7;
 using config_persistence::LegacyConfigSlotV8;
 using config_persistence::LegacyConfigSlotV9;
 using config_persistence::LegacyConfigSlotV10;
+using config_persistence::LegacyConfigSlotV11;
 
 constexpr uint32_t kFlashSlotCount = 2;
 constexpr uint32_t kConfigStorageBytes = FLASH_SECTOR_SIZE * kFlashSlotCount;
@@ -87,6 +88,17 @@ ConfigCandidate read_candidate(uint32_t offset, RuntimeConfig* out_settings)
             *out_settings = slot->settings;
         }
         return {true, slot->sequence};
+    }
+
+    const auto* legacy_slot_v11 = reinterpret_cast<const LegacyConfigSlotV11*>(slot);
+    if (config_persistence::validate_legacy_slot_v11(*legacy_slot_v11))
+    {
+        if (out_settings != nullptr)
+        {
+            build_in_place(*out_settings,
+                           [&] { return config_persistence::migrate_legacy_settings_v11(legacy_slot_v11->settings); });
+        }
+        return {true, legacy_slot_v11->sequence};
     }
 
     const auto* legacy_slot_v10 = reinterpret_cast<const LegacyConfigSlotV10*>(slot);

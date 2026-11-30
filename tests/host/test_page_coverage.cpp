@@ -176,6 +176,9 @@ void start_with_data()
     sensor.voc_index_valid = true;
     sensor.voc_index = 112U;
     sensor.air_quality_last_read_ms = kCoverageNowMs - 5000U;
+    sensor.tap_setting = TapToWake::Medium;
+    sensor.tap_listening = true;
+    sensor.last_tap_ms = kCoverageNowMs - 120000U;
     sensor.bme_history_count = 48U;
     sensor.air_quality_history_count = 48U;
     for (uint16_t i = 0U; i < sensor.bme_history_count; ++i)

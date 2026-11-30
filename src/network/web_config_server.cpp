@@ -44,6 +44,7 @@
 #include "share_price_manager.h"
 #include "status_json.h"
 #include "text_styles.h"
+#include "tap_to_wake.h"
 #include "text_utils.h"
 #include "web_auth.h"
 #include "wifi_manager.h"
@@ -1343,8 +1344,19 @@ void build_config_page(const char* message)
         cursor, remaining,
         "</select><label>Screen-saver timeout minutes</label><input name=\"screen_timeout\" "
         "type=\"number\" min=\"0\" max=\"120\" inputmode=\"numeric\" value=\"%u\">"
-        "<p class=\"hint\">0 disables timeout. Valid range: 0-120.</p></section>",
+        "<p class=\"hint\">0 disables timeout. Valid range: 0-120.</p>"
+        "<label>Tap to wake</label><select name=\"tap_to_wake\">",
         static_cast<unsigned>(cfg.screen_saver_timeout_minutes));
+    // A tap on the unit wakes the screen saver (#223); Low needs the hardest tap.
+    const char* selected_tap = tap_to_wake::token(cfg.tap_to_wake);
+    for (const TapToWake setting : tap_to_wake::kSettings)
+    {
+        (void)append_option(cursor, remaining, tap_to_wake::token(setting),
+                            tap_to_wake::name(setting), selected_tap);
+    }
+    (void)append(cursor, remaining,
+                 "</select><p class=\"hint\">How light a tap on the unit wakes the screen: High "
+                 "wakes on the lightest. Off stops the motion sensor being read.</p></section>");
 
     // Fonts (#123): the same choices as the panel's Settings > Fonts page, so
     // a set can be tried while watching /preview. Value 0 keeps the default.
@@ -3340,6 +3352,13 @@ const char* handle_config_post(const char* body)
             return "Configuration not saved: screen-saver timeout must be 0-120 minutes.";
         }
         cfg.screen_saver_timeout_minutes = timeout_minutes;
+    }
+    if (get_form_value(body, "tap_to_wake", value, sizeof(value)))
+    {
+        if (const std::optional<TapToWake> setting = tap_to_wake::parse(value))
+        {
+            cfg.tap_to_wake = *setting;
+        }
     }
     // Fonts (#123): 0 keeps a style's default, 1-4 pick a face. Anything
     // else leaves the saved choice alone.

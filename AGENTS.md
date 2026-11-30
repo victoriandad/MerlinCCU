@@ -70,6 +70,7 @@ Raspberry Pi Pico 2 W firmware.
   - hardware findings: `docs/schematic-pinout.md`
   - CCU variants (Royal Navy vs RAF): `docs/ccu-variants.md`
   - room sensor calibration: `docs/environment-sensor-calibration.md`
+  - tap to wake: `docs/tap-to-wake.md`
   - display validation: `docs/display-test-checklist.md`
 
 ## UI Rules

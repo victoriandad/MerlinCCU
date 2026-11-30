@@ -226,6 +226,42 @@ RuntimeConfig migrate_legacy_settings_v7(const LegacyRuntimeConfigV7& legacy)
     return migrated;
 }
 
+// v11 is today's layout without the trailing tap-to-wake setting; its fields
+// must sit where version 11 firmware wrote them.
+static_assert(offsetof(LegacyRuntimeConfigV11, environment_height_m) ==
+                  offsetof(RuntimeConfig, environment_height_m),
+              "LegacyRuntimeConfigV11 must mirror the version 11 layout");
+
+bool validate_legacy_slot_v11(const LegacyConfigSlotV11& slot)
+{
+    if (slot.magic != kConfigMagic || slot.version != kLegacyConfigVersionV11 ||
+        slot.payload_size != sizeof(LegacyRuntimeConfigV11))
+    {
+        return false;
+    }
+
+    const uint32_t expected =
+        crc32(reinterpret_cast<const uint8_t*>(&slot.settings), sizeof(LegacyRuntimeConfigV11));
+    return slot.crc32 == expected;
+}
+
+RuntimeConfig migrate_legacy_settings_v11(const LegacyRuntimeConfigV11& legacy)
+{
+    RuntimeConfig migrated = migrate_shared_fields(legacy);
+    migrated.web_pin_set = legacy.web_pin_set;
+    migrated.web_pin_salt = legacy.web_pin_salt;
+    migrated.web_pin_hash = legacy.web_pin_hash;
+    migrated.ha_key_mask = legacy.ha_key_mask;
+    migrated.font_choices = legacy.font_choices;
+    migrated.home_assistant_cert_pinned = legacy.home_assistant_cert_pinned;
+    migrated.home_assistant_cert_sha256 = legacy.home_assistant_cert_sha256;
+    migrated.environment_temperature_offset_deci_celsius =
+        legacy.environment_temperature_offset_deci_celsius;
+    migrated.environment_height_m = legacy.environment_height_m;
+    migrated.tap_to_wake = TapToWake::Medium;
+    return migrated;
+}
+
 // v10 is today's layout without the trailing sensor calibration; its fields
 // must sit where version 10 firmware wrote them.
 static_assert(offsetof(LegacyRuntimeConfigV10, home_assistant_cert_sha256) ==
@@ -503,6 +539,7 @@ RuntimeConfig make_default_settings()
     settings.time_zone = TimeZoneSelection::EuropeLondon;
     settings.screen_saver = ScreenSaverSelection::Life;
     settings.screen_saver_timeout_minutes = 5;
+    settings.tap_to_wake = TapToWake::Medium;
 
     settings.watched_share_count = 1U;
     settings.watched_shares = default_watched_shares();
@@ -601,6 +638,10 @@ void sanitize_settings_in_place(RuntimeConfig& sanitized)
     sanitized.environment_height_m =
         std::clamp(sanitized.environment_height_m, environment_calibration::kMinHeightMetres,
                    environment_calibration::kMaxHeightMetres);
+    if (static_cast<uint8_t>(sanitized.tap_to_wake) > static_cast<uint8_t>(TapToWake::Off))
+    {
+        sanitized.tap_to_wake = TapToWake::Medium;
+    }
     if (should_auto_enable_home_assistant(sanitized))
     {
         sanitized.home_assistant_enabled = true;

@@ -117,6 +117,16 @@ one raster that `present()` rewrites in place (#213).
   current reading. The graph page has only `HOME`; BACK STEP returns to Local
   Conditions.
 
+## Tap to Wake
+
+- With the screen saver running, a firm tap on the unit wakes it to the page
+  it left, without acting on that page. `ENV TAP` on Status > Sensors shows
+  the tap's age.
+- A tap on an awake screen changes nothing on the panel.
+- With **Tap to wake** set to `Off` on `/config`, a tap does not wake the
+  screen saver and `ENV TAP` reads `Off`.
+- See `docs/tap-to-wake.md`.
+
 ## Pinter Page
 
 Recipe selection is on-the-fly: there is no pre-planned brew queue or pack

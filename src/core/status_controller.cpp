@@ -54,7 +54,11 @@ bool environment_sensor_status_matches(
         lhs.air_quality_last_read_ms !=                 rhs.air_quality_last_read_ms ||
         lhs.air_quality_read_error !=                   rhs.air_quality_read_error ||
         lhs.air_quality_history_count !=                rhs.air_quality_history_count ||
-        lhs.voc_index_history !=                        rhs.voc_index_history)
+        lhs.voc_index_history !=                        rhs.voc_index_history ||
+        lhs.tap_setting !=                              rhs.tap_setting ||
+        lhs.tap_listening !=                            rhs.tap_listening ||
+        lhs.tap_error !=                                rhs.tap_error ||
+        lhs.last_tap_ms !=                              rhs.last_tap_ms)
     {
         return false;
     }

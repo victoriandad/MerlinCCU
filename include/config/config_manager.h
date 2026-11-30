@@ -124,6 +124,10 @@ struct RuntimeConfig
     /// for sea-level pressure. Zero for both leaves readings as measured.
     int16_t environment_temperature_offset_deci_celsius;
     int16_t environment_height_m;
+
+    /// @brief How hard a tap on the unit must be to wake the screen saver
+    /// (#223); Off stops the motion sensor being read at all.
+    TapToWake tap_to_wake;
 };
 
 namespace config_manager

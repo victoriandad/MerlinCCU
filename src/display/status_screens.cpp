@@ -14,6 +14,7 @@
 #include "panel_config.h"
 #include "screens_shared.h"
 #include "share_price_manager.h"
+#include "tap_to_wake.h"
 #include "ui_layout.h"
 
 namespace status_screens
@@ -521,6 +522,39 @@ void draw_status_resources_page(uint8_t* fb, const ConsoleState& console_state)
                                       status_row_pitch());
 }
 
+/// @brief Tap to wake for Status Sensors (#223): `Off`, or the setting and
+/// then the age of the last tap (`Medium 2m`), `none` before one, `ERR`
+/// when the motion sensor fails, or `-` while it is not listening yet.
+void build_tap_to_wake_text(const environment_sensor_manager::EnvironmentSensorStatus& sensor,
+                            uint32_t now_ms, char* out, size_t out_size)
+{
+    const char* setting = tap_to_wake::name(sensor.tap_setting);
+    if (!sensor.enabled || sensor.tap_setting == TapToWake::Off)
+    {
+        std::snprintf(out, out_size, "%s", sensor.enabled ? setting : "-");
+        return;
+    }
+    if (sensor.tap_error != 0)
+    {
+        std::snprintf(out, out_size, "%s ERR", setting);
+        return;
+    }
+    if (!sensor.tap_listening)
+    {
+        std::snprintf(out, out_size, "%s -", setting);
+        return;
+    }
+    if (sensor.last_tap_ms == 0U)
+    {
+        std::snprintf(out, out_size, "%s none", setting);
+        return;
+    }
+    char age_text[12] = {};
+    screens::build_elapsed_time_text(now_ms > sensor.last_tap_ms ? now_ms - sensor.last_tap_ms : 0U,
+                                     age_text, sizeof(age_text));
+    std::snprintf(out, out_size, "%s %s", setting, age_text);
+}
+
 /// @brief Draws local sensor health and readings.
 void draw_status_sensors_page(uint8_t* fb, const ConsoleState& console_state, uint32_t now_ms)
 {
@@ -576,6 +610,8 @@ void draw_status_sensors_page(uint8_t* fb, const ConsoleState& console_state, ui
     {
         std::snprintf(sensor_scan_text, sizeof(sensor_scan_text), "-");
     }
+    char sensor_tap_text[24] = {};
+    build_tap_to_wake_text(sensor, now_ms, sensor_tap_text, sizeof(sensor_tap_text));
     char sensor_error_text[16] = {};
     if (console_state.environment_sensor_status.enabled)
     {
@@ -599,6 +635,7 @@ void draw_status_sensors_page(uint8_t* fb, const ConsoleState& console_state, ui
         {"ENV HEIGHT", sensor_height_text},
         {"ENV ADDR", sensor_addresses_text},
         {"ENV SCAN", sensor_scan_text},
+        {"ENV TAP", sensor_tap_text},
         {"ENV ERR", sensor_error_text},
     };
 
