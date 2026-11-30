@@ -1,0 +1,9 @@
+# KiCad local state and backups
+*.kicad_prl
+*-backups/
+fp-info-cache
+*.lck
+_autosave-*
+erc.rpt
+drc.rpt
+__pycache__/

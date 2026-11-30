@@ -11,6 +11,8 @@ pins must be measured before they are connected to Pico GPIO.
 
 | Pico signal | Current use | Schematic net |
 | --- | --- | --- |
+| `GPIO0` | Display `_ENABLE` (carrier board) | `DISP_ENABLE` |
+| `GPIO1` | Display `_LOWPOW` (carrier board) | `DISP_LOWPOW` |
 | `GPIO2` | Display video data | `DISP_VID` |
 | `GPIO3` | Display video clock | `DISP_VCLK` |
 | `GPIO4` | Display horizontal sync | `DISP_HS` |
@@ -32,32 +34,51 @@ pins must be measured before they are connected to Pico GPIO.
 | `GPIO20` | Waveshare sensor HAT I2C0 SDA | `ENV_I2C0_SDA` |
 | `GPIO21` | Waveshare sensor HAT I2C0 SCL | `ENV_I2C0_SCL` |
 | `GPIO22` | Keypad connector pin 22 | `KP_P22` |
-| `GPIO26` | Spare ADC-capable GPIO | `SPARE_ADC0_GPIO26` |
-| `GPIO27` | Spare ADC-capable GPIO | `SPARE_ADC1_GPIO27` |
-| `GPIO28` | Spare ADC-capable GPIO | `SPARE_ADC2_GPIO28` |
+| `GPIO26` | Supply voltage sense (VIN / 11) | `VIN_SENSE` |
+| `GPIO27` | Lamp driver 1 | `LAMP1_ON` |
+| `GPIO28` | Lamp driver 2 | `LAMP2_ON` |
 
-## Display Connector Draft
+## Display Connectors
 
-The firmware expects the EL320 scanout signals on four contiguous Pico GPIOs
-starting at `GPIO2`. Connector pin numbers are still to be filled in from the
-display hardware.
+The carrier board (`hardware/carrier/`, #230) implements this. Pin functions
+are from the Planar EL320.256-F6/-FD6 Operations Manual (020-0352-00A),
+table 1. The firmware expects the scanout signals on four contiguous Pico
+GPIOs starting at `GPIO2`. The inputs are HCT with 100 Ω series resistors,
+so 3.3 V logic is a valid high (VIH 2.0 V).
 
-| Display connector pin | Schematic net | Pico signal | Notes |
+Display J1 (16-way, ODU 511.066.003.016; 2.54 mm ribbon):
+
+| J1 pin | Signal | Carrier net | Pico signal |
 | --- | --- | --- | --- |
-| `TBD` | `DISP_VID` | `GPIO2` | Monochrome video data |
-| `TBD` | `DISP_VCLK` | `GPIO3` | Video clock |
-| `TBD` | `DISP_HS` | `GPIO4` | Horizontal sync |
-| `TBD` | `DISP_VS` | `GPIO5` | Vertical sync |
-| `TBD` | `DISP_GND` | `GND` | Common logic ground |
-| `TBD` | `DISP_SUPPLY_TBD` | External/display supply | Measure before routing |
+| 1, 2 | Vcc2, +11 to +30 V (0.3 A typ, 0.6 A max at 12 V) | `V15` | — |
+| 3, 4 | Vcc1, +5 V logic (0.1 A typ, 0.2 A max) | `+5V` | — |
+| 5 | `_ENABLE`: display on when low or open | `DISP_EN_N` | `GPIO0` |
+| 7 | TVID, second data line for two-bit mode (unused) | `DISP_TVID` | held low |
+| 9 | VS | `DISP_VS` | `GPIO5` |
+| 11 | HS | `DISP_HS` | `GPIO4` |
+| 13 | VCLK | `DISP_VCLK` | `GPIO3` |
+| 15 | VID | `DISP_VID` | `GPIO2` |
+| 6, 8, 10, 12, 14, 16 | GND | `GND` | `GND` |
 
-Do not assume the display power rail is Pico `3V3`. Confirm the panel logic and
-backlight/display supply requirements independently.
+Display J2 (4-way, Hirose DF1-4P-2.5DSA; mates with DF1-4S-2.5R):
+
+| J2 pin | Signal | Carrier net | Pico signal |
+| --- | --- | --- | --- |
+| 1 | LCa, brightness (5 V when open) | `DISP_LCA` | MCP45HV51 terminal A |
+| 2 | LCb, brightness (0 V when open) | `DISP_LCB` | MCP45HV51 wiper |
+| 3 | GND | `GND` | `GND` |
+| 4 | `_LOWPOW`: low-power mode when low | `DISP_LOWPOW_N` | `GPIO1` via a MOSFET |
+
+Brightness runs from below 10 % to full with 50 kΩ between LCa and LCb;
+open is full brightness.
 
 ## Keypad Connector Draft
 
-Use a 30-way IDC-style symbol for the front-panel keypad connector. The current
-firmware only treats confirmed matrix pins as GPIO-safe.
+The keypad's own connector is 30-way at 0.05" along each row and 0.1"
+between rows; it mates with a TE 1-111196-9 IDC receptacle on 0.635 mm
+ribbon. The carrier takes the other end of that ribbon on a 1.27 × 1.27 mm
+header, pin for pin. The current firmware only treats confirmed matrix pins
+as GPIO-safe; the unidentified pins are tracked in #229.
 
 | Keypad connector pin | Schematic net | Pico signal | Matrix role / note |
 | --- | --- | --- | --- |
@@ -113,8 +134,9 @@ firmware only treats confirmed matrix pins as GPIO-safe.
   PCB has space. They provide useful protection during front-panel bring-up.
 - Keep the Waveshare sensor HAT I2C nets on `GPIO20` and `GPIO21`; do not route
   keypad pin 20 to `GPIO20`.
-- Keep `GPIO26`, `GPIO27`, and `GPIO28` free for analogue experiments such as a
-  photoresistor unless a later schematic revision allocates them.
+- The carrier allocates the last free pins: `GPIO0`/`GPIO1` to the display
+  controls, `GPIO26` to supply sensing, `GPIO27`/`GPIO28` to the lamp drivers.
+  Anything further, such as a light sensor, goes on the I2C bus.
 - Tie Pico `GND`, display logic ground, keypad/front-panel ground, and any
   external display supply ground together at the schematic level.
 - Unknown keypad connector pins should remain labelled and unconnected until

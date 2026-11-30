@@ -1,0 +1,137 @@
+# Carrier Board
+
+The board that replaces the bench wiring (#230). The Pico 2 W and the Waveshare
+environment board plug into it; ribbons and a short lead go to the front
+panel's three connectors; one USB-C charger powers everything.
+
+[carrier-schematic.pdf](carrier-schematic.pdf) is the schematic to read. Open
+`carrier.kicad_pro` in KiCad 10 to explore it.
+
+## How the files fit together
+
+| File | What it is |
+| --- | --- |
+| `design.py` | Every part and every connection. **Edit this**, not the schematic. |
+| `generate_schematic.py` | Writes `carrier.kicad_sch` from `design.py`. |
+| `check_footprints.py` | Checks each part's symbol pins match its footprint pads. |
+| `sexpr.py` | Reads and writes KiCad's file format. |
+| `carrier.kicad_sch`, `carrier-schematic.pdf` | Generated; do not edit by hand. |
+
+After changing `design.py`:
+
+```powershell
+$py = 'C:\Program Files\KiCad\10.0\bin\python.exe'
+$cli = 'C:\Program Files\KiCad\10.0\bin\kicad-cli.exe'
+& $py generate_schematic.py
+& $py check_footprints.py
+& $cli sch erc --severity-all -o erc.rpt carrier.kicad_sch   # expect 0 violations
+& $cli sch export pdf -o carrier-schematic.pdf carrier.kicad_sch
+```
+
+Each pin ends in a net label rather than a drawn wire. Pins whose labels share
+a name are connected: `GND` here is the same wire as every other `GND`.
+
+## The circuit, block by block
+
+### Power in
+
+- **J1**, a USB-C socket, takes power from a USB PD charger of 27 W or more.
+- **U2**, a WCH CH224A, talks to the charger over the CC lines and asks for
+  15 V. **R1** (56 kΩ) picks 15 V (WCH CH224 datasheet V2.0, section 5.2.1).
+  The display's high-voltage input takes 11–30 V, and 15 V is the level almost
+  every larger charger offers; many do not offer 12 V. The CH224A sits on the
+  CH224K's footprint (the KiCad symbol is the CH224K's), which WCH now
+  recommends for new designs because its supply pin takes the full 32 V
+  without a dropping resistor.
+- **F1** (resettable fuse) and **D2** (surge clamp) protect against a short and
+  against spikes on the cable. **C1** and **C2** smooth the supply.
+
+`VBUS` is the raw socket supply; `VIN` is the same after the fuse.
+
+### 15 V to the display
+
+**Q1** is a P-channel transistor that only connects `VIN` to the display's
+`V15` rail once U2 pulls `PD_GOOD_N` low, meaning the charger has agreed to
+15 V. Before that, and with a charger that cannot give 15 V, the display sees
+nothing rather than 5 V. **R2/R3** set the gate to half of VIN, inside the
+transistor's ±12 V gate rating. **C3** is the display's local reservoir.
+
+### 5 V and the Pico
+
+- **U3**, a RECOM R-78E5.0-1.0, is a drop-in switching regulator: 15 V in,
+  5 V out at up to 1 A. It feeds the display logic (J2 pins 3–4) and the Pico.
+- **D1** feeds the Pico's `VSYS` through a Schottky diode, as the Pico
+  datasheet recommends, so the Pico's own USB can be plugged in at the same
+  time without the two supplies fighting.
+- **R4/R5** divide `VIN` by 11 into GPIO26 so the firmware can tell when the
+  charger has not given 15 V (1.36 V at 15 V, 0.45 V at 5 V) and raise an
+  alert.
+
+### Pico 2 W and the sensor board
+
+**U1** is a pair of 20-way sockets at the Pico's pin positions. The Waveshare
+board plugs into them and the Pico plugs on top, as on the bench. GPIO use:
+
+| GPIO | Use |
+| --- | --- |
+| 0 | Display on/off (`_ENABLE`) |
+| 1 | Display low-power mode (`_LOWPOW`) |
+| 2–5 | Display video: VID, VCLK, HS, VS |
+| 6–19, 22 | Keypad matrix |
+| 20, 21 | I2C: the sensor board and the brightness control |
+| 26 | Supply voltage sense |
+| 27, 28 | Lamp drivers |
+
+**R15/R16** are I2C pull-up positions left empty (DNP): the sensor board
+already has pull-ups. Fit them only if the sensor board is ever left out.
+
+### Display J1
+
+**J2** is a 16-way keyed header; a straight ribbon runs pin for pin to the
+display's J1 (Planar manual table 1). The display's inputs accept 3.3 V
+logic (2.0 V is a valid high).
+
+- **R7–R10** (33 Ω) soften the edges of the four video signals on the ribbon.
+- **R6** holds the unused second data input (TVID) low.
+- **R11/R12**: GPIO0 drives `_ENABLE` through R11. The display runs while it is
+  low or unconnected, and R12 keeps it low while the Pico starts, so the
+  display comes on by default and the firmware turns it off for the screen
+  saver.
+
+### Display J2: brightness and low power
+
+**J3** is a 4-way JST XH header; a lead with a Hirose DF1-4S-2.5R at the other
+end runs pin for pin to the display's J2.
+
+- **U4**, a Microchip MCP45HV51 (50 kΩ, 256 steps), stands in for the 50 kΩ
+  brightness knob the display manual expects between LCa and LCb. The Pico
+  sets it over I2C at address 0x3C. It can also disconnect itself, which the
+  display reads as full brightness. Its analogue side runs from `VIN` and its
+  logic from the Pico's 3.3 V (MCP45HVX1 datasheet: V+ must be at least VL).
+- **Q2** pulls `_LOWPOW` low when GPIO1 goes high, putting the display in its
+  3 W low-power mode. **R13** keeps it off while the Pico starts.
+
+### Keypad
+
+**J4** is a 30-way 1.27 × 1.27 mm header. The cable is 0.635 mm ribbon with
+the TE 1-111196-9 receptacle at the keypad end and a 1.27 mm IDC socket at
+this end, so wire *n* reaches pin *n* at both ends.
+
+- **R20–R34** (220 Ω) sit in each keypad matrix line, matching
+  `docs/schematic-pinout.md`. They limit the current if a pin is ever driven
+  the wrong way while experimenting.
+- **J5** brings out the 15 keypad pins not yet identified (#229), so they can
+  be measured and linked to the lamp drivers with jumper wires.
+
+### Lamp drivers
+
+**Q3/Q4** switch a lamp's return to ground from GPIO27/28, up to 1 A each.
+**JP1** chooses their supply: link 1–2 for 5 V, 2–3 for 15 V. **J6** carries
+the supply and the two switched returns. These wait for #229 to say what the
+lamps need; fit the jumper only then.
+
+## Still to do
+
+- Board layout (2-layer, about 100 × 70 mm, behind the keypad).
+- Confirm the keypad lamp circuits (#229) before fitting JP1.
+- Check the stock of each part at JLCPCB when ordering.
