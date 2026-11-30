@@ -66,7 +66,7 @@ right-aligned at the bezel. A label never crosses the centre line.
 
 ## 2. Page Types
 
-Every page is one of three types. The type decides how the body and the
+Every page is one of four types. The type decides how the body and the
 softkeys share the screen.
 
 | Type | Softkeys | Body | Examples |
@@ -74,6 +74,7 @@ softkeys share the screen.
 | Key page | Any of the ten | Empty, apart from the footer and one optional notice line | Home, Settings and its sub-pages, Calendar, Pinter, Shares list, Alert list, Alert history, Controls |
 | Body page | Row 5 only (L5, R5) | Rows 1-4 at full width | Status sub-pages, Calendar event, Share detail, Weather, graphs, Alert detail, Past alert |
 | Diagnostic page | Row 5 only | Free-form test or bring-up content | Keypad debug, Greyscale test |
+| Tuning page | Rows 3-5 | Rows 1-2 at full width, showing the effect of the keys below | Tap Test |
 
 - **PAGE-1** Each page must declare its type, and its softkey map and body must
   obey that type.
@@ -89,6 +90,12 @@ softkeys share the screen.
 - **PAGE-5** A page that changes type with its state (for example a page that
   is a body page when it has data and a key page when unconfigured) must obey
   the rules of the type it is currently showing.
+- **PAGE-6** A tuning page adjusts a value while showing its effect live, so
+  the keys that change it and the graph that judges it are on screen
+  together. Its keys are step, action and status keys on rows 3 and 4, with
+  row 5 as on any page. Rows 1 and 2 stay blank, and its body (a history
+  graph and one caption line) ends above the row 3 labels. Its empty states
+  blank the row 3 and 4 keys, since there is nothing to tune against (SK-5).
 
 ## 3. What A Softkey Can Be
 

@@ -123,8 +123,15 @@ one raster that `present()` rewrites in place (#213).
   it left, without acting on that page. `ENV TAP` on Status > Sensors shows
   the tap's age.
 - A tap on an awake screen changes nothing on the panel.
-- With **Tap to wake** set to `Off` on `/config`, a tap does not wake the
-  screen saver and `ENV TAP` reads `Off`.
+- With **Tap to wake threshold** set to 0 on `/config`, a tap does not wake
+  the screen saver and `ENV TAP` reads `Off`.
+- Status > Sensors > TAP TEST: at rest the bars sit near the bottom; a tap
+  draws a spike within a moment and, if it clears the dashed line, `Taps`
+  counts it. THRESHOLD - and + move the line and both labels' value by
+  0.02 g, and each is blank at its end of the range (0.02 g, 1.00 g). SAVE
+  appears while the value differs from `SAVED`; pressing it updates `SAVED`
+  and `ENV TAP`. Nothing in the graph or caption touches the row 3 labels.
+- With no sensor board, Tap Test shows `NO MOTION SENSOR` and only `HOME`.
 - See `docs/tap-to-wake.md`.
 
 ## Pinter Page

@@ -125,9 +125,10 @@ struct RuntimeConfig
     int16_t environment_temperature_offset_deci_celsius;
     int16_t environment_height_m;
 
-    /// @brief How hard a tap on the unit must be to wake the screen saver
-    /// (#223); Off stops the motion sensor being read at all.
-    TapToWake tap_to_wake;
+    /// @brief Jolt, in thousandths of g, that a tap on the unit must reach to
+    /// wake the screen saver (#223), see tap_to_wake.h; 0 turns tap to wake
+    /// off and stops the motion sensor being read.
+    uint16_t tap_threshold_milli_g;
 };
 
 namespace config_manager

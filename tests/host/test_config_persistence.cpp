@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "tap_to_wake.h"
 #include "test_framework.h"
 #include "text_utils.h"
 
@@ -468,19 +469,23 @@ HOST_TEST(migrate_legacy_settings_v11_keeps_the_calibration_and_wakes_on_a_tap)
     EXPECT_TRUE(migrated.home_assistant_cert_pinned);
     EXPECT_EQ(migrated.environment_temperature_offset_deci_celsius, -27);
     EXPECT_EQ(migrated.environment_height_m, 102);
-    EXPECT_TRUE(migrated.tap_to_wake == TapToWake::Medium);
+    EXPECT_EQ(migrated.tap_threshold_milli_g, tap_to_wake::kDefaultMilliG);
 }
 
-HOST_TEST(sanitize_resets_an_unknown_tap_setting)
+HOST_TEST(sanitize_keeps_tap_to_wake_off_and_mends_a_threshold_out_of_range)
 {
     RuntimeConfig settings = config_persistence::make_default_settings();
-    EXPECT_TRUE(settings.tap_to_wake == TapToWake::Medium);
-    settings.tap_to_wake = TapToWake::Off;
+    EXPECT_EQ(settings.tap_threshold_milli_g, tap_to_wake::kDefaultMilliG);
+    settings.tap_threshold_milli_g = tap_to_wake::kOff;
     config_persistence::sanitize_settings_in_place(settings);
-    EXPECT_TRUE(settings.tap_to_wake == TapToWake::Off);
-    settings.tap_to_wake = static_cast<TapToWake>(9U);
+    EXPECT_EQ(settings.tap_threshold_milli_g, tap_to_wake::kOff);
+    // Under the minimum is never stored, so it is not trusted as a threshold.
+    settings.tap_threshold_milli_g = 2U;
     config_persistence::sanitize_settings_in_place(settings);
-    EXPECT_TRUE(settings.tap_to_wake == TapToWake::Medium);
+    EXPECT_EQ(settings.tap_threshold_milli_g, tap_to_wake::kDefaultMilliG);
+    settings.tap_threshold_milli_g = 5000U;
+    config_persistence::sanitize_settings_in_place(settings);
+    EXPECT_EQ(settings.tap_threshold_milli_g, tap_to_wake::kMaxMilliG);
 }
 
 HOST_TEST(sanitize_clamps_the_sensor_calibration)

@@ -1278,7 +1278,7 @@ EnvironmentSensorStatus make_live_sensor(uint16_t history_points)
     sensor.voc_index_valid = true;
     sensor.voc_index = 112U;
     sensor.air_quality_last_read_ms = kSensorTestNowMs - 5000U;
-    sensor.tap_setting = TapToWake::Medium;
+    sensor.tap_threshold_milli_g = 120U;
     sensor.tap_listening = true;
     sensor.last_tap_ms = kSensorTestNowMs - 120000U;
     sensor.bme_history_count = history_points;
@@ -1425,4 +1425,66 @@ HOST_TEST(local_condition_graph_states_render_consistently)
     EXPECT_TRUE(local_body_stays_clear(no_board));
     EXPECT_TRUE(golden_test::check_golden("local_graph_no_board",
                                           render_page(no_board, kSensorTestNowMs).data()));
+}
+
+HOST_TEST(tap_test_page_states_match_their_golden_images)
+{
+    // Status > Sensors > TAP TEST, with the motion sensor found (#223).
+    EnvironmentSensorStatus sensor = make_live_sensor(48U);
+    for (auto& presence : sensor.devices)
+    {
+        presence.detected = true;
+    }
+    for (size_t i = 0U; i < sensor.devices.size(); ++i)
+    {
+        sensor.devices[i].device = static_cast<environment_sensor_manager::EnvironmentSensorDevice>(i);
+    }
+    console_controller::init();
+    (void)console_controller::set_environment_sensor_status(sensor);
+    for (const ButtonId id : {ButtonId::LeftTop, ButtonId::LeftLower, ButtonId::LeftBottom})
+    {
+        (void)console_controller::handle_button_event({id, ButtonEventType::Pressed});
+    }
+    const ConsoleState waiting = console_controller::state();
+    EXPECT_TRUE(waiting.active_page == MenuPage::TapTest);
+    // No stream yet: nothing to tune against, so only HOME is labelled.
+    EXPECT_TRUE(waiting.softkeys[static_cast<size_t>(SoftKeyId::Left3)].label[0] == '\0');
+    EXPECT_TRUE(golden_test::check_golden("tap_test_waiting",
+                                          render_page(waiting, kSensorTestNowMs).data()));
+
+    environment_sensor_manager::TapTrace trace = {};
+    trace.active = true;
+    trace.point_count = 50U;
+    for (size_t i = 0U; i < trace.point_count; ++i)
+    {
+        trace.peak_milli_g[i] = static_cast<uint16_t>(10U + ((i * 5U) % 11U));
+    }
+    trace.peak_milli_g[30] = 180U;
+    trace.peak_milli_g[44] = 70U;
+    trace.tap_count = 1U;
+    (void)console_controller::set_tap_trace(trace);
+    // THRESHOLD + once: SAVE appears, as the value now differs from the saved one.
+    (void)console_controller::handle_button_event({ButtonId::RightMiddle, ButtonEventType::Pressed});
+    const ConsoleState live = console_controller::state();
+    EXPECT_EQ(live.tap_test_threshold_milli_g, 140U);
+    EXPECT_TRUE(live.softkeys[static_cast<size_t>(SoftKeyId::Left4)].route ==
+                SoftKeyRoute::SaveTapThreshold);
+    EXPECT_TRUE(golden_test::check_golden("tap_test_live",
+                                          render_page(live, kSensorTestNowMs).data()));
+
+    // The stream stops: the keys blank again and the page says why.
+    trace.active = false;
+    (void)console_controller::set_tap_trace(trace);
+    sensor.tap_error = -1;
+    (void)console_controller::set_environment_sensor_status(sensor);
+    const ConsoleState fault = console_controller::state();
+    EXPECT_TRUE(fault.softkeys[static_cast<size_t>(SoftKeyId::Left4)].label[0] == '\0');
+    EXPECT_TRUE(golden_test::check_golden("tap_test_fault",
+                                          render_page(fault, kSensorTestNowMs).data()));
+
+    sensor.tap_error = 0;
+    sensor.devices = {};
+    (void)console_controller::set_environment_sensor_status(sensor);
+    EXPECT_TRUE(golden_test::check_golden(
+        "tap_test_no_sensor", render_page(console_controller::state(), kSensorTestNowMs).data()));
 }

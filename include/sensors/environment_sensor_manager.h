@@ -4,17 +4,6 @@
 #include <cstddef>
 #include <cstdint>
 
-/// @brief How hard a tap on the unit must be to wake the screen (#223).
-/// @details Stored in the settings. Medium is 0 so settings saved before the
-/// option existed, which migrate with it zeroed, wake on a firm tap.
-enum class TapToWake : uint8_t
-{
-    Medium = 0,
-    Low,
-    High,
-    Off,
-};
-
 /// @brief Owns discovery state for the optional Waveshare Pico environment board.
 /// @details Full sensor drivers will stay behind this manager. The UI should
 /// consume compact snapshots from here rather than storing raw histories or
@@ -149,13 +138,38 @@ struct EnvironmentSensorStatus
     uint16_t air_quality_history_count;
     /// @brief Rolling five-minute average VOC Index history.
     std::array<uint16_t, kLocalConditionHistoryPointCount> voc_index_history;
-    /// @brief Tap to wake (#223): the setting in force, whether the motion
-    /// sensor is listening for taps, the error that stopped it starting or
-    /// reading (0 for none), and the uptime of the last tap (0 for none).
-    TapToWake tap_setting;
+    /// @brief Tap to wake (#223): the threshold in force in thousandths of g
+    /// (0 when off), whether the motion sensor is listening for taps, the
+    /// error that stopped it starting or reading (0 for none), and the uptime
+    /// of the last tap (0 for none).
+    uint16_t tap_threshold_milli_g;
     bool tap_listening;
     int tap_error;
     uint32_t last_tap_ms;
+};
+
+/// @brief Points on the Tap Test graph, and the time each one covers: ten
+/// seconds in all (#223).
+inline constexpr std::size_t kTapTracePointCount = 80U;
+inline constexpr uint32_t kTapTraceBucketMs = 125U;
+
+/// @brief What the motion sensor felt while the Tap Test page is open.
+/// @details Each point is the largest jolt in its 125 ms, measured the way
+/// the chip's tap comparator measures it: the biggest change on any axis
+/// between two samples at 1125 Hz.
+struct TapTrace
+{
+    /// True while the sensor is streaming samples for the page.
+    bool active;
+    /// Points filled so far, up to kTapTracePointCount; the newest is last.
+    uint8_t point_count;
+    std::array<uint16_t, kTapTracePointCount> peak_milli_g;
+    /// Taps the chip reported at the threshold being tried, since the page
+    /// opened or the threshold last changed.
+    uint16_t tap_count;
+    /// Times the sample stream fell behind and was restarted; points around
+    /// one may miss a jolt.
+    uint16_t overrun_count;
 };
 
 /// @brief Initialises the optional I2C environment sensor bus.
@@ -168,6 +182,15 @@ bool update();
 /// @brief Returns and clears whether the unit was tapped since the last call.
 /// @details Only taps at the saved tap-to-wake setting count (#223).
 bool consume_tap();
+
+/// @brief Starts or stops the Tap Test stream (#223).
+/// @details While `active`, taps are judged at `threshold_milli_g` instead
+/// of the saved setting, and every sample is read to fill `tap_trace()`.
+/// That costs I2C time every loop, so only the Tap Test page turns it on.
+void set_tap_test(bool active, uint16_t threshold_milli_g);
+
+/// @brief What the motion sensor felt during the current Tap Test.
+const TapTrace& tap_trace();
 
 /// @brief Requests a scan on the next call to `update()`.
 void request_scan();

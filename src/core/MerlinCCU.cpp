@@ -585,6 +585,11 @@ int main()
             console_changed;
         log_if_slow("share_price_manager::update", update_start);
 
+        // The Tap Test page streams every motion sample while it is on show,
+        // and only then: it costs I2C time each loop (#223).
+        environment_sensor_manager::set_tap_test(
+            active_mode == ScreenMode::Menu && console_state.active_page == MenuPage::TapTest,
+            console_state.tap_test_threshold_milli_g);
         update_start = get_absolute_time();
         environment_sensor_manager::update();
         log_if_slow("environment_sensor_manager::update", update_start);
@@ -614,6 +619,9 @@ int main()
         console_changed = console_controller::set_environment_sensor_status(
                               environment_sensor_manager::status()) ||
                           console_changed;
+        console_changed =
+            console_controller::set_tap_trace(environment_sensor_manager::tap_trace()) ||
+            console_changed;
         console_changed = console_controller::consume_redraw_request() || console_changed;
 
         const uint16_t screen_saver_timeout_minutes =

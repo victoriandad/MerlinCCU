@@ -1,7 +1,9 @@
 #include "environment_sensor_manager.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <tuple>
 
 #include "bme_environmental_sensor.h"
@@ -61,6 +63,10 @@ inline constexpr uint32_t kLocalConditionHistoryBucketIntervalMs = 5U * 60U * 10
 inline constexpr uint32_t kProbeTimeoutUs = 1000U;
 inline constexpr uint32_t kSensorRegisterTimeoutUs = 5000U;
 inline constexpr uint32_t kSgp40RegisterTimeoutUs = 10000U;
+// A Tap Test stream read moves 96 bytes, about 2.2 ms at 400 kHz, but the
+// timeout runs on the clock while Wi-Fi interrupts can hold the core, and
+// 5 ms timed out on merlinccu1 (#223).
+inline constexpr uint32_t kMotionRegisterTimeoutUs = 20000U;
 inline constexpr uint32_t kMillisecondsPerSecond = 1000U;
 
 sensors::I2cBus g_bus;
@@ -69,19 +75,39 @@ sensors::Sgp40AirQualitySensor g_sgp40_sensor;
 sensors::Icm20948MotionSensor g_motion_sensor;
 
 // Tap to wake (#223). The tap latch is read every 40 ms: a tap wakes the
-// screen within about that. Each read took 0.44 ms on merlinccu1 at 100 kHz
-// I2C (2026-11-30), about 1% of the main loop's time.
+// screen within about that. Each read took 0.12 ms on merlinccu1 at 400 kHz
+// I2C (2026-11-30), about 0.3% of the main loop's time.
 inline constexpr uint32_t kTapPollIntervalMs = 40U;
 // Taps in the first moments after a start are the filter settling.
 inline constexpr uint32_t kTapSettleMs = 200U;
 // A chip that would not start or stopped answering is tried again this often.
 inline constexpr uint32_t kTapRetryIntervalMs = 30000U;
 bool g_motion_started = false;
-TapToWake g_motion_setting = TapToWake::Off;
+// The threshold the chip is set to; differs from the saved one during a
+// Tap Test.
+uint16_t g_motion_threshold_milli_g = tap_to_wake::kOff;
 absolute_time_t g_next_tap_poll_time{};
 absolute_time_t g_tap_settled_time{};
 absolute_time_t g_next_motion_start_time{};
 bool g_tap_pending = false;
+
+// Tap Test (#223): what the page asked for, and the stream it is shown.
+bool g_tap_test_requested = false;
+uint16_t g_tap_test_threshold_milli_g = tap_to_wake::kDefaultMilliG;
+bool g_stream_started = false;
+TapTrace g_tap_trace{};
+// The sample before the next one read, for the sample-to-sample jolt.
+sensors::Icm20948MotionSensor::Sample g_previous_sample{};
+bool g_previous_sample_valid = false;
+// The bucket being filled: its largest jolt so far, and when it closes.
+uint16_t g_bucket_peak_milli_g = 0U;
+absolute_time_t g_bucket_end_time{};
+// Room for 90 ms of samples at 1125 Hz, more than the loop leaves between
+// reads; the rest stays queued in the chip until the next loop. Reading
+// them took about 6 ms of each 30 ms loop on merlinccu1 (2026-11-30), so
+// only the Tap Test page streams.
+inline constexpr size_t kStreamReadCapacity = 100U;
+std::array<sensors::Icm20948MotionSensor::Sample, kStreamReadCapacity> g_stream_samples{};
 // Sensirion's VOC Index algorithm (#157), fed one raw SGP40 reading per
 // sample. Sensirion tested it at 1 s and 10 s intervals; ours is 10 s.
 GasIndexAlgorithmParams g_voc_algorithm{};
@@ -213,7 +239,7 @@ auto visible_state(const EnvironmentSensorStatus& status)
         status.voc_index_valid, status.voc_index, status.air_quality_last_read_ms,
         status.air_quality_read_error,
         status.air_quality_history_count, g_history_revision, detected_device_mask(status),
-        status.tap_setting, status.tap_listening, status.tap_error, status.last_tap_ms);
+        status.tap_threshold_milli_g, status.tap_listening, status.tap_error, status.last_tap_ms);
 }
 
 /// @brief Converts the concrete BME probe result into the public manager status enum.
@@ -576,31 +602,142 @@ bool device_detected(EnvironmentSensorDevice device)
                        { return presence.device == device && presence.detected; });
 }
 
-/// @brief Stops listening after `error`, and tries again later.
-void motion_failed(int error, absolute_time_t now)
+/// @brief Ends the Tap Test stream, if one is running.
+void stop_tap_stream()
 {
-    std::printf("Tap to wake: motion sensor error %d\n", error);
+    if (g_stream_started)
+    {
+        (void)g_motion_sensor.stop_stream();
+        g_stream_started = false;
+    }
+    g_tap_trace.active = false;
+}
+
+/// @brief Stops listening after `error` in `step`, and tries again later.
+void motion_failed(int error, const char* step, absolute_time_t now)
+{
+    std::printf("Tap to wake: motion sensor error %d (%s)\n", error, step);
     g_motion_started = false;
+    g_stream_started = false;
+    g_tap_trace.active = false;
     g_status.tap_listening = false;
     g_status.tap_error = error;
     g_next_motion_start_time = delayed_by_ms(now, kTapRetryIntervalMs);
 }
 
+/// @brief Adds one point to the Tap Test graph, dropping the oldest when full.
+void push_tap_trace_point(uint16_t peak_milli_g)
+{
+    if (g_tap_trace.point_count < kTapTracePointCount)
+    {
+        g_tap_trace.peak_milli_g[g_tap_trace.point_count] = peak_milli_g;
+        ++g_tap_trace.point_count;
+        return;
+    }
+    std::copy(g_tap_trace.peak_milli_g.begin() + 1, g_tap_trace.peak_milli_g.end(),
+              g_tap_trace.peak_milli_g.begin());
+    g_tap_trace.peak_milli_g.back() = peak_milli_g;
+}
+
+/// @brief Largest change on any axis from `before` to `after`, in
+/// thousandths of g: what the chip's tap comparator measures.
+uint16_t jolt_milli_g(const sensors::Icm20948MotionSensor::Sample& before,
+                      const sensors::Icm20948MotionSensor::Sample& after)
+{
+    const auto axis = [](int16_t from, int16_t to)
+    { return std::abs(static_cast<int32_t>(to) - static_cast<int32_t>(from)); };
+    const int32_t counts = std::max({axis(before.x, after.x), axis(before.y, after.y),
+                                     axis(before.z, after.z)});
+    constexpr int32_t kMilliGPerG = 1000;
+    return static_cast<uint16_t>(
+        std::min<int32_t>((counts * kMilliGPerG) / sensors::Icm20948MotionSensor::kCountsPerG,
+                          UINT16_MAX));
+}
+
+/// @brief Reads the queued samples into the Tap Test graph.
+/// @return True when a point was added, so the page should redraw.
+bool drain_tap_stream(absolute_time_t now)
+{
+    bool overrun = false;
+    const int count =
+        g_motion_sensor.read_stream(g_stream_samples.data(), g_stream_samples.size(), overrun);
+    if (count < 0)
+    {
+        motion_failed(count, "stream read", now);
+        return true;
+    }
+    if (overrun)
+    {
+        ++g_tap_trace.overrun_count;
+        g_previous_sample_valid = false;
+    }
+    for (int i = 0; i < count; ++i)
+    {
+        const sensors::Icm20948MotionSensor::Sample& sample = g_stream_samples[i];
+        if (g_previous_sample_valid)
+        {
+            g_bucket_peak_milli_g =
+                std::max(g_bucket_peak_milli_g, jolt_milli_g(g_previous_sample, sample));
+        }
+        g_previous_sample = sample;
+        g_previous_sample_valid = true;
+    }
+
+    // Close every bucket whose time is up. After a stall longer than the
+    // whole graph, start the buckets afresh from now.
+    bool added = false;
+    for (size_t closed = 0U; reached(now, g_bucket_end_time); ++closed)
+    {
+        if (closed == kTapTracePointCount)
+        {
+            g_bucket_end_time = delayed_by_ms(now, kTapTraceBucketMs);
+            break;
+        }
+        push_tap_trace_point(g_bucket_peak_milli_g);
+        g_bucket_peak_milli_g = 0U;
+        g_bucket_end_time = delayed_by_ms(g_bucket_end_time, kTapTraceBucketMs);
+        added = true;
+    }
+    return added;
+}
+
+/// @brief Starts the Tap Test stream with an empty graph.
+void start_tap_stream(absolute_time_t now)
+{
+    const int result = g_motion_sensor.start_stream();
+    if (result != PICO_ERROR_NONE)
+    {
+        motion_failed(result, "stream start", now);
+        return;
+    }
+    g_stream_started = true;
+    g_tap_trace = {};
+    g_tap_trace.active = true;
+    g_previous_sample_valid = false;
+    g_bucket_peak_milli_g = 0U;
+    g_bucket_end_time = delayed_by_ms(now, kTapTraceBucketMs);
+}
+
 /// @brief Starts, retunes, stops and polls the motion sensor for taps (#223).
-/// @details Follows the saved setting at every call, so a change on the web
-/// page applies without a restart. With the setting Off, or no motion sensor
-/// found, the chip is not read at all.
-/// @return True when the tap state shown on Status Sensors changed.
+/// @details Follows the saved threshold at every call, so a change on the web
+/// page applies without a restart; during a Tap Test it follows the page's
+/// threshold instead and streams samples for its graph. With tap to wake off
+/// and no test running, or no motion sensor found, the chip is not read.
+/// @return True when the tap state on Status Sensors or the Tap Test graph
+/// changed.
 bool update_tap_to_wake(absolute_time_t now)
 {
-    const auto before =
-        std::make_tuple(g_status.tap_setting, g_status.tap_listening, g_status.tap_error,
-                        g_status.last_tap_ms);
-    const TapToWake setting = config_manager::settings().tap_to_wake;
-    g_status.tap_setting = setting;
+    const auto before = std::make_tuple(g_status.tap_threshold_milli_g, g_status.tap_listening,
+                                        g_status.tap_error, g_status.last_tap_ms);
+    const uint16_t saved = config_manager::settings().tap_threshold_milli_g;
+    g_status.tap_threshold_milli_g = saved;
+    const uint16_t wanted = g_tap_test_requested ? g_tap_test_threshold_milli_g : saved;
+    bool trace_changed = false;
 
-    if (setting == TapToWake::Off || !device_detected(EnvironmentSensorDevice::Icm20948))
+    if (wanted == tap_to_wake::kOff || !device_detected(EnvironmentSensorDevice::Icm20948))
     {
+        trace_changed = g_tap_trace.active;
+        stop_tap_stream();
         if (g_motion_started)
         {
             // Asleep, it draws almost nothing; a failure here only means the
@@ -616,16 +753,16 @@ bool update_tap_to_wake(absolute_time_t now)
     {
         if (reached(now, g_next_motion_start_time))
         {
-            const int result = g_motion_sensor.start(tap_to_wake::threshold_milli_g(setting));
+            const int result = g_motion_sensor.start(wanted);
             if (result != PICO_ERROR_NONE)
             {
-                motion_failed(result, now);
+                motion_failed(result, "start", now);
             }
             else
             {
-                std::printf("Tap to wake: listening at %s\n", tap_to_wake::name(setting));
+                std::printf("Tap to wake: listening at %u mg\n", static_cast<unsigned>(wanted));
                 g_motion_started = true;
-                g_motion_setting = setting;
+                g_motion_threshold_milli_g = wanted;
                 g_status.tap_listening = true;
                 g_status.tap_error = PICO_ERROR_NONE;
                 g_tap_settled_time = delayed_by_ms(now, kTapSettleMs);
@@ -633,35 +770,60 @@ bool update_tap_to_wake(absolute_time_t now)
             }
         }
     }
-    else if (setting != g_motion_setting)
+    else
     {
-        const int result = g_motion_sensor.set_threshold(tap_to_wake::threshold_milli_g(setting));
-        if (result != PICO_ERROR_NONE)
+        if (wanted != g_motion_threshold_milli_g)
         {
-            motion_failed(result, now);
+            const int result = g_motion_sensor.set_threshold(wanted);
+            if (result != PICO_ERROR_NONE)
+            {
+                motion_failed(result, "threshold", now);
+            }
+            else
+            {
+                g_motion_threshold_milli_g = wanted;
+                g_tap_trace.tap_count = 0U;
+                trace_changed = true;
+            }
         }
-        else
+        if (g_motion_started && g_tap_test_requested && !g_stream_started)
         {
-            g_motion_setting = setting;
+            start_tap_stream(now);
+            trace_changed = true;
         }
-    }
-    else if (reached(now, g_next_tap_poll_time))
-    {
-        g_next_tap_poll_time = delayed_by_ms(now, kTapPollIntervalMs);
-        const int result = g_motion_sensor.poll_tap();
-        if (result < 0)
+        else if (g_motion_started && !g_tap_test_requested && g_stream_started)
         {
-            motion_failed(result, now);
+            stop_tap_stream();
+            trace_changed = true;
         }
-        else if (result == 1 && reached(now, g_tap_settled_time))
+        if (g_motion_started && g_stream_started)
         {
-            g_tap_pending = true;
-            // 0 means no tap yet, so a tap in the first millisecond reads 1.
-            g_status.last_tap_ms = std::max<uint32_t>(to_ms_since_boot(now), 1U);
+            trace_changed = drain_tap_stream(now) || trace_changed;
+        }
+        if (g_motion_started && reached(now, g_next_tap_poll_time))
+        {
+            g_next_tap_poll_time = delayed_by_ms(now, kTapPollIntervalMs);
+            const int result = g_motion_sensor.poll_tap();
+            if (result < 0)
+            {
+                motion_failed(result, "poll", now);
+            }
+            else if (result == 1 && reached(now, g_tap_settled_time))
+            {
+                g_tap_pending = true;
+                // 0 means no tap yet, so a tap in the first millisecond reads 1.
+                g_status.last_tap_ms = std::max<uint32_t>(to_ms_since_boot(now), 1U);
+                if (g_stream_started)
+                {
+                    ++g_tap_trace.tap_count;
+                    trace_changed = true;
+                }
+            }
         }
     }
 
-    return before != std::make_tuple(g_status.tap_setting, g_status.tap_listening,
+    return trace_changed ||
+           before != std::make_tuple(g_status.tap_threshold_milli_g, g_status.tap_listening,
                                      g_status.tap_error, g_status.last_tap_ms);
 }
 
@@ -683,7 +845,7 @@ void init()
     // the one-byte probe timeout.
     g_bme_sensor.configure(&g_bus, kBmeI2cAddress, kSensorRegisterTimeoutUs);
     g_sgp40_sensor.configure(&g_bus, kSgp40I2cAddress, kSgp40RegisterTimeoutUs);
-    g_motion_sensor.configure(&g_bus, kIcmI2cAddress, kSensorRegisterTimeoutUs);
+    g_motion_sensor.configure(&g_bus, kIcmI2cAddress, kMotionRegisterTimeoutUs);
     GasIndexAlgorithm_init_with_sampling_interval(
         &g_voc_algorithm, GasIndexAlgorithm_ALGORITHM_TYPE_VOC,
         static_cast<float>(kLocalConditionSampleIntervalMs / kMillisecondsPerSecond));
@@ -743,6 +905,19 @@ bool consume_tap()
     const bool tapped = g_tap_pending;
     g_tap_pending = false;
     return tapped;
+}
+
+void set_tap_test(bool active, uint16_t threshold_milli_g)
+{
+    g_tap_test_requested = active;
+    const uint16_t threshold = tap_to_wake::sanitize(threshold_milli_g);
+    g_tap_test_threshold_milli_g =
+        threshold == tap_to_wake::kOff ? tap_to_wake::kDefaultMilliG : threshold;
+}
+
+const TapTrace& tap_trace()
+{
+    return g_tap_trace;
 }
 
 void request_scan()

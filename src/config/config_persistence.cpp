@@ -5,6 +5,7 @@
 #include <cstdio>
 
 #include "environment_calibration.h"
+#include "tap_to_wake.h"
 #include "text_utils.h"
 
 namespace config_persistence
@@ -258,7 +259,7 @@ RuntimeConfig migrate_legacy_settings_v11(const LegacyRuntimeConfigV11& legacy)
     migrated.environment_temperature_offset_deci_celsius =
         legacy.environment_temperature_offset_deci_celsius;
     migrated.environment_height_m = legacy.environment_height_m;
-    migrated.tap_to_wake = TapToWake::Medium;
+    migrated.tap_threshold_milli_g = tap_to_wake::kDefaultMilliG;
     return migrated;
 }
 
@@ -539,7 +540,7 @@ RuntimeConfig make_default_settings()
     settings.time_zone = TimeZoneSelection::EuropeLondon;
     settings.screen_saver = ScreenSaverSelection::Life;
     settings.screen_saver_timeout_minutes = 5;
-    settings.tap_to_wake = TapToWake::Medium;
+    settings.tap_threshold_milli_g = tap_to_wake::kDefaultMilliG;
 
     settings.watched_share_count = 1U;
     settings.watched_shares = default_watched_shares();
@@ -638,10 +639,7 @@ void sanitize_settings_in_place(RuntimeConfig& sanitized)
     sanitized.environment_height_m =
         std::clamp(sanitized.environment_height_m, environment_calibration::kMinHeightMetres,
                    environment_calibration::kMaxHeightMetres);
-    if (static_cast<uint8_t>(sanitized.tap_to_wake) > static_cast<uint8_t>(TapToWake::Off))
-    {
-        sanitized.tap_to_wake = TapToWake::Medium;
-    }
+    sanitized.tap_threshold_milli_g = tap_to_wake::sanitize(sanitized.tap_threshold_milli_g);
     if (should_auto_enable_home_assistant(sanitized))
     {
         sanitized.home_assistant_enabled = true;

@@ -100,6 +100,7 @@ constexpr std::array<const char*, kPageCount> kPageNames = {
     "alert_history",
     "alert_history_detail",
     "status_units",
+    "tap_test",
 };
 
 void press(ButtonId id)
@@ -176,7 +177,7 @@ void start_with_data()
     sensor.voc_index_valid = true;
     sensor.voc_index = 112U;
     sensor.air_quality_last_read_ms = kCoverageNowMs - 5000U;
-    sensor.tap_setting = TapToWake::Medium;
+    sensor.tap_threshold_milli_g = 120U;
     sensor.tap_listening = true;
     sensor.last_tap_ms = kCoverageNowMs - 120000U;
     sensor.bme_history_count = 48U;
@@ -190,6 +191,21 @@ void start_with_data()
         sensor.voc_index_history[i] = static_cast<uint16_t>(100 + (wave * 6));
     }
     (void)console_controller::set_environment_sensor_status(sensor);
+
+    // Ten seconds of a quiet table with two taps, one that clears the default
+    // threshold and one that does not (#223).
+    environment_sensor_manager::TapTrace trace = {};
+    trace.active = true;
+    trace.point_count = static_cast<uint8_t>(environment_sensor_manager::kTapTracePointCount);
+    for (size_t i = 0U; i < trace.peak_milli_g.size(); ++i)
+    {
+        trace.peak_milli_g[i] = static_cast<uint16_t>(8U + ((i * 7U) % 13U));
+    }
+    trace.peak_milli_g[40] = 310U;
+    trace.peak_milli_g[41] = 95U;
+    trace.peak_milli_g[64] = 90U;
+    trace.tap_count = 1U;
+    (void)console_controller::set_tap_trace(trace);
 
     TimeStatus time = {};
     time.synced = true;
@@ -409,19 +425,22 @@ std::vector<std::string> role_problems(const SoftKeyMap& softkeys)
     return out;
 }
 
-/// @brief Names the softkeys a body or diagnostic page uses off row 5
-/// (PAGE-1, PAGE-4): those page types keep their keys to L5 and R5.
+/// @brief Names the softkeys a body, diagnostic or tuning page uses off the
+/// rows its type allows (PAGE-1, PAGE-4, PAGE-6): body and diagnostic pages
+/// keep their keys to row 5, tuning pages to rows 3 to 5.
 std::vector<std::string> page_type_problems(const ConsoleState& state)
 {
     std::vector<std::string> out;
-    if (page_table::describe(state.active_page).type == page_table::PageType::Key)
+    const page_table::PageType type = page_table::describe(state.active_page).type;
+    if (type == page_table::PageType::Key)
     {
         return out;
     }
+    const size_t first_row = type == page_table::PageType::Tuning ? 2U : 4U;
     for (size_t key = 0U; key < state.softkeys.size(); ++key)
     {
         const size_t row = key % static_cast<size_t>(ui_layout::kSoftkeyRowCount);
-        if (row != 4U && state.softkeys[key].role != SoftKeyRole::Blank)
+        if (row < first_row && state.softkeys[key].role != SoftKeyRole::Blank)
         {
             const bool left = key < static_cast<size_t>(ui_layout::kSoftkeyRowCount);
             out.push_back(std::string("type ") + (left ? "L" : "R") + std::to_string(row + 1U) +

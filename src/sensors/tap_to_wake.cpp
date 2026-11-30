@@ -1,78 +1,124 @@
 #include "tap_to_wake.h"
 
+#include <algorithm>
+#include <cstdio>
+
 namespace tap_to_wake
 {
 namespace
 {
 
-// The jolt between successive 100 Hz samples, each level double the one
-// above. On the bench (board loose on a table, 2026-11-30) a knuckle knock
-// cleared 0.24 g but a finger tap did not, so Medium is 0.12 g; see
-// docs/tap-to-wake.md.
-constexpr uint16_t kHighThresholdMilliG = 60U;
-constexpr uint16_t kMediumThresholdMilliG = 120U;
-constexpr uint16_t kLowThresholdMilliG = 240U;
+constexpr uint16_t kMilliGPerG = 1000U;
+constexpr uint16_t kMilliGPerHundredth = 10U;
+constexpr int kMaxDecimalPlaces = 2;
 
 } // namespace
 
-uint16_t threshold_milli_g(TapToWake setting)
+uint16_t sanitize(uint16_t milli_g)
 {
-    switch (setting)
+    if (milli_g == kOff)
     {
-    case TapToWake::High:
-        return kHighThresholdMilliG;
-    case TapToWake::Medium:
-        return kMediumThresholdMilliG;
-    case TapToWake::Low:
-        return kLowThresholdMilliG;
-    case TapToWake::Off:
-        break;
+        return kOff;
     }
-    return 0U;
+    // Nothing ever stores a value under the minimum, so one is not a real
+    // threshold; the default is safer than the most sensitive setting.
+    if (milli_g < kMinMilliG)
+    {
+        return kDefaultMilliG;
+    }
+    return std::min(milli_g, kMaxMilliG);
 }
 
-const char* name(TapToWake setting)
+uint16_t step(uint16_t milli_g, int direction)
 {
-    switch (setting)
+    // Snap onto the step grid first, so an odd value typed on the web page
+    // moves to the neighbouring step rather than keeping its offset.
+    const int snapped = (static_cast<int>(sanitize(milli_g == kOff ? kDefaultMilliG : milli_g)) /
+                         kStepMilliG) *
+                        kStepMilliG;
+    int next = snapped;
+    if (direction > 0)
     {
-    case TapToWake::High:
-        return "High";
-    case TapToWake::Medium:
-        return "Medium";
-    case TapToWake::Low:
-        return "Low";
-    case TapToWake::Off:
-        break;
+        next = snapped + kStepMilliG;
     }
-    return "Off";
+    else if (direction < 0)
+    {
+        next = snapped == milli_g ? snapped - kStepMilliG : snapped;
+    }
+    return static_cast<uint16_t>(std::clamp(next, static_cast<int>(kMinMilliG),
+                                            static_cast<int>(kMaxMilliG)));
 }
 
-const char* token(TapToWake setting)
+void format(uint16_t milli_g, char* out, size_t out_size)
 {
-    switch (setting)
+    if (milli_g == kOff)
     {
-    case TapToWake::High:
-        return "high";
-    case TapToWake::Medium:
-        return "medium";
-    case TapToWake::Low:
-        return "low";
-    case TapToWake::Off:
-        break;
+        std::snprintf(out, out_size, "Off");
+        return;
     }
-    return "off";
+    const unsigned hundredths = (milli_g + (kMilliGPerHundredth / 2U)) / kMilliGPerHundredth;
+    std::snprintf(out, out_size, "%u.%02ug", hundredths / 100U, hundredths % 100U);
 }
 
-std::optional<TapToWake> parse(std::string_view text)
+void format_form_value(uint16_t milli_g, char* out, size_t out_size)
 {
-    for (const TapToWake setting : kSettings)
+    if (milli_g == kOff)
     {
-        if (text == token(setting))
+        std::snprintf(out, out_size, "0");
+        return;
+    }
+    const unsigned hundredths = (milli_g + (kMilliGPerHundredth / 2U)) / kMilliGPerHundredth;
+    std::snprintf(out, out_size, "%u.%02u", hundredths / 100U, hundredths % 100U);
+}
+
+bool parse(const char* text, uint16_t* out)
+{
+    if (text == nullptr || out == nullptr)
+    {
+        return false;
+    }
+    unsigned whole = 0U;
+    unsigned hundredths = 0U;
+    bool any_digit = false;
+    const char* cursor = text;
+    for (; *cursor >= '0' && *cursor <= '9'; ++cursor)
+    {
+        whole = (whole * 10U) + static_cast<unsigned>(*cursor - '0');
+        any_digit = true;
+        if (whole > 1U)
         {
-            return setting;
+            return false;
         }
     }
-    return std::nullopt;
+    if (*cursor == '.')
+    {
+        ++cursor;
+        int places = 0;
+        for (; *cursor >= '0' && *cursor <= '9'; ++cursor)
+        {
+            if (++places > kMaxDecimalPlaces)
+            {
+                return false;
+            }
+            hundredths = (hundredths * 10U) + static_cast<unsigned>(*cursor - '0');
+            any_digit = true;
+        }
+        if (places == 1)
+        {
+            hundredths *= 10U;
+        }
+    }
+    if (*cursor != '\0' || !any_digit)
+    {
+        return false;
+    }
+    const unsigned milli_g = (whole * kMilliGPerG) + (hundredths * kMilliGPerHundredth);
+    if (milli_g != kOff && (milli_g < kMinMilliG || milli_g > kMaxMilliG))
+    {
+        return false;
+    }
+    *out = static_cast<uint16_t>(milli_g);
+    return true;
 }
 
 } // namespace tap_to_wake

@@ -43,8 +43,8 @@
 #include "psram.h"
 #include "share_price_manager.h"
 #include "status_json.h"
-#include "text_styles.h"
 #include "tap_to_wake.h"
+#include "text_styles.h"
 #include "text_utils.h"
 #include "web_auth.h"
 #include "wifi_manager.h"
@@ -1344,19 +1344,18 @@ void build_config_page(const char* message)
         cursor, remaining,
         "</select><label>Screen-saver timeout minutes</label><input name=\"screen_timeout\" "
         "type=\"number\" min=\"0\" max=\"120\" inputmode=\"numeric\" value=\"%u\">"
-        "<p class=\"hint\">0 disables timeout. Valid range: 0-120.</p>"
-        "<label>Tap to wake</label><select name=\"tap_to_wake\">",
+        "<p class=\"hint\">0 disables timeout. Valid range: 0-120.</p>",
         static_cast<unsigned>(cfg.screen_saver_timeout_minutes));
-    // A tap on the unit wakes the screen saver (#223); Low needs the hardest tap.
-    const char* selected_tap = tap_to_wake::token(cfg.tap_to_wake);
-    for (const TapToWake setting : tap_to_wake::kSettings)
-    {
-        (void)append_option(cursor, remaining, tap_to_wake::token(setting),
-                            tap_to_wake::name(setting), selected_tap);
-    }
+    // A tap on the unit wakes the screen saver (#223): the jolt it needs, in g.
+    char tap_text[8] = {};
+    tap_to_wake::format_form_value(cfg.tap_threshold_milli_g, tap_text, sizeof(tap_text));
     (void)append(cursor, remaining,
-                 "</select><p class=\"hint\">How light a tap on the unit wakes the screen: High "
-                 "wakes on the lightest. Off stops the motion sensor being read.</p></section>");
+                 "<label>Tap to wake threshold (g)</label><input name=\"tap_threshold\" "
+                 "type=\"number\" min=\"0\" max=\"1\" step=\"0.01\" inputmode=\"decimal\" "
+                 "value=\"%s\"><p class=\"hint\">How hard a tap on the unit must be to wake the "
+                 "screen: lower wakes on a lighter tap. 0 turns it off. Status &gt; Sensors &gt; "
+                 "Tap Test on the panel shows taps against it.</p></section>",
+                 tap_text);
 
     // Fonts (#123): the same choices as the panel's Settings > Fonts page, so
     // a set can be tried while watching /preview. Value 0 keeps the default.
@@ -3353,12 +3352,12 @@ const char* handle_config_post(const char* body)
         }
         cfg.screen_saver_timeout_minutes = timeout_minutes;
     }
-    if (get_form_value(body, "tap_to_wake", value, sizeof(value)))
+    if (get_form_value(body, "tap_threshold", value, sizeof(value)) &&
+        !tap_to_wake::parse(value, &cfg.tap_threshold_milli_g))
     {
-        if (const std::optional<TapToWake> setting = tap_to_wake::parse(value))
-        {
-            cfg.tap_to_wake = *setting;
-        }
+        std::printf("Web config save rejected: invalid tap threshold '%s'\n", value);
+        return "Configuration not saved: tap to wake threshold must be 0 (off) or 0.02 to 1.00 g, "
+               "with at most two decimal places.";
     }
     // Fonts (#123): 0 keeps a style's default, 1-4 pick a face. Anything
     // else leaves the saved choice alone.

@@ -18,6 +18,13 @@ constexpr uint8_t kPowerManagement2Register = 0x07U;
 constexpr uint8_t kInterruptEnableRegister = 0x10U;
 constexpr uint8_t kInterruptStatusRegister = 0x19U;
 constexpr uint8_t kBankSelectRegister = 0x7FU;
+constexpr uint8_t kUserControlRegister = 0x03U;
+constexpr uint8_t kInterruptStatus2Register = 0x1BU;
+constexpr uint8_t kFifoEnable2Register = 0x67U;
+constexpr uint8_t kFifoResetRegister = 0x68U;
+constexpr uint8_t kFifoModeRegister = 0x69U;
+constexpr uint8_t kFifoCountRegister = 0x70U;
+constexpr uint8_t kFifoReadWriteRegister = 0x72U;
 // Bank 2.
 constexpr uint8_t kAccelSampleRateDivider1Register = 0x10U;
 constexpr uint8_t kAccelSampleRateDivider2Register = 0x11U;
@@ -35,12 +42,14 @@ constexpr uint8_t kSleep = 0x40U;
 constexpr uint8_t kClockAuto = 0x01U;
 // Accelerometer on, all three gyro axes off.
 constexpr uint8_t kGyroDisabled = 0x07U;
-// 1125 Hz / (1 + 10) = about 102 Hz: fast enough to catch a tap's leading
-// edge between two samples.
-constexpr uint8_t kAccelSampleRateDivider = 10U;
-// Low-pass filter on (FCHOICE) at DLPFCFG 1, about 246 Hz, so a tap's edge
-// survives; +-2 g full scale.
-constexpr uint8_t kAccelConfig = static_cast<uint8_t>((1U << 3U) | 1U);
+// 1125 Hz / (1 + 0): the fastest filtered rate. A finger tap is a jolt of a
+// millisecond or two; at about 100 Hz behind a 246 Hz filter it fell between
+// samples and only a knuckle knock registered (bench, 2026-11-30).
+constexpr uint8_t kAccelSampleRateDivider = 0U;
+// Low-pass filter on (FCHOICE) at DLPFCFG 7, its widest, about 473 Hz, so a
+// tap's edge survives; +-2 g full scale.
+constexpr uint8_t kAccelDlpfWidest = 7U;
+constexpr uint8_t kAccelConfig = static_cast<uint8_t>((kAccelDlpfWidest << 3U) | 1U);
 // Wake-on-motion logic on, comparing each sample with the previous one.
 constexpr uint8_t kWakeOnMotionCompareWithPrevious = 0x03U;
 constexpr uint8_t kWakeOnMotionInterruptEnable = 0x08U;
@@ -50,6 +59,18 @@ constexpr uint16_t kThresholdStepMilliG = 4U;
 constexpr uint16_t kMaxThresholdMilliG = 255U * kThresholdStepMilliG;
 // Time from DEVICE_RESET until the chip answers again.
 constexpr uint32_t kResetDelayMs = 10U;
+
+// FIFO: on in USER_CTRL, fed by the accelerometer alone, and in snapshot
+// mode, so a full FIFO stops rather than overwriting part of a sample and
+// misaligning every one after it. The overflow flag then says to restart.
+constexpr uint8_t kFifoEnable = 0x40U;
+constexpr uint8_t kAccelFifoEnable = 0x10U;
+constexpr uint8_t kFifoSnapshotMode = 0x1FU;
+constexpr uint8_t kFifoResetAll = 0x1FU;
+constexpr uint8_t kFifoOverflowMask = 0x1FU;
+constexpr uint16_t kFifoCountMask = 0x1FFFU;
+constexpr size_t kBytesPerSample = 6U;
+constexpr size_t kSamplesPerChunk = 16U;
 
 /// @brief Turns a byte-count result into 0, or a negative error code.
 int write_result(int result)
@@ -179,6 +200,114 @@ int Icm20948MotionSensor::poll_tap()
         return result < 0 ? result : PICO_ERROR_GENERIC;
     }
     return (status & kWakeOnMotionInterruptBit) != 0U ? 1 : 0;
+}
+
+int Icm20948MotionSensor::reset_fifo()
+{
+    int result = write_result(registers_.write_register(kFifoResetRegister, kFifoResetAll));
+    if (result == PICO_ERROR_NONE)
+    {
+        result = write_result(registers_.write_register(kFifoResetRegister, 0U));
+    }
+    return result;
+}
+
+int Icm20948MotionSensor::start_stream()
+{
+    const struct
+    {
+        uint8_t reg;
+        uint8_t value;
+    } kSteps[] = {
+        {kFifoModeRegister, kFifoSnapshotMode},
+        {kFifoEnable2Register, kAccelFifoEnable},
+        {kUserControlRegister, kFifoEnable},
+    };
+    for (const auto& step : kSteps)
+    {
+        const int result = write_result(registers_.write_register(step.reg, step.value));
+        if (result != PICO_ERROR_NONE)
+        {
+            return result;
+        }
+    }
+    uint8_t ignored = 0U;
+    (void)registers_.read_register(kInterruptStatus2Register, ignored);
+    return reset_fifo();
+}
+
+int Icm20948MotionSensor::stop_stream()
+{
+    int result = write_result(registers_.write_register(kFifoEnable2Register, 0U));
+    if (result == PICO_ERROR_NONE)
+    {
+        result = write_result(registers_.write_register(kUserControlRegister, 0U));
+    }
+    if (result == PICO_ERROR_NONE)
+    {
+        result = reset_fifo();
+    }
+    return result;
+}
+
+int Icm20948MotionSensor::read_stream(Sample* out, size_t capacity, bool& overrun)
+{
+    overrun = false;
+    uint8_t overflow = 0U;
+    int result = registers_.read_register(kInterruptStatus2Register, overflow);
+    if (result != 1)
+    {
+        return result < 0 ? result : PICO_ERROR_GENERIC;
+    }
+    if ((overflow & kFifoOverflowMask) != 0U)
+    {
+        overrun = true;
+        result = reset_fifo();
+        return result != PICO_ERROR_NONE ? result : 0;
+    }
+
+    uint8_t count_bytes[2] = {};
+    result = registers_.read_block(kFifoCountRegister, count_bytes, sizeof(count_bytes));
+    if (result != static_cast<int>(sizeof(count_bytes)))
+    {
+        return result < 0 ? result : PICO_ERROR_GENERIC;
+    }
+    const size_t queued =
+        static_cast<size_t>(((static_cast<uint16_t>(count_bytes[0]) << 8U) | count_bytes[1]) &
+                            kFifoCountMask) /
+        kBytesPerSample;
+    const size_t samples = std::min(queued, capacity);
+    if (samples == 0U)
+    {
+        return 0;
+    }
+
+    // Read in place: sample i's six raw bytes land exactly where out[i]
+    // goes, and each is decoded into a local before it is written back.
+    static_assert(sizeof(Sample) == kBytesPerSample, "a Sample is the FIFO's six bytes");
+    // In chunks: the register timeout bounds a whole transfer, and 96 bytes
+    // take about 2.2 ms at 400 kHz, well inside it. Each read of the FIFO
+    // register carries on where the last stopped.
+    auto* bytes = reinterpret_cast<uint8_t*>(out);
+    for (size_t done = 0U; done < samples; done += kSamplesPerChunk)
+    {
+        const size_t chunk = std::min(kSamplesPerChunk, samples - done) * kBytesPerSample;
+        result = registers_.read_block(kFifoReadWriteRegister, bytes + (done * kBytesPerSample),
+                                       chunk);
+        if (result != static_cast<int>(chunk))
+        {
+            return result < 0 ? result : PICO_ERROR_GENERIC;
+        }
+    }
+    const auto big_endian = [](const uint8_t* data)
+    { return static_cast<int16_t>((static_cast<uint16_t>(data[0]) << 8U) | data[1]); };
+    for (size_t i = 0U; i < samples; ++i)
+    {
+        const uint8_t* data = bytes + (i * kBytesPerSample);
+        const Sample sample = {big_endian(data), big_endian(data + 2U), big_endian(data + 4U)};
+        out[i] = sample;
+    }
+    return static_cast<int>(samples);
 }
 
 } // namespace sensors
