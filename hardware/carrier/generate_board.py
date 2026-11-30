@@ -223,6 +223,7 @@ def add_footprints(board: pcbnew.BOARD) -> None:
         symbol = flattened_symbol(part.lib_id)
         for name, value in symbol_fields(part, symbol).items():
             footprint.SetField(name, value)
+            footprint.GetField(name).SetVisible(False)
         pins = symbol_pins(symbol)
         pad_nets = {number: SCHEMATIC_NET_PREFIX + name
                     for number, name in resolve_pins(part, pins).items()}

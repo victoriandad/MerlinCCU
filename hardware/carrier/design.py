@@ -108,7 +108,7 @@ add("U3", "Converter_DCDC:R-78E5.0-1.0", "R-78E5.0-1.0",
     "Converter_DCDC:Converter_DCDC_RECOM_R-78E-0.5_THT", (50.8, 154.94),
     {"IN": "VIN", "OUT": "+5V", "GND": "GND"})
 capacitor("C4", "10u 25V", 30.48, 172.72, "VIN", "GND", footprint=C0805)
-capacitor("C5", "10u 10V", 71.12, 172.72, "+5V", "GND", footprint=C0805)
+capacitor("C5", "10u 25V", 71.12, 172.72, "+5V", "GND", footprint=C0805)
 add("D1", "Diode:SS14", "SS14", "Diode_SMD:D_SMA", (96.52, 154.94),
     {"A": "+5V", "K": "VSYS"}, rotation=180)
 add("#FLG2", "power:PWR_FLAG", "PWR_FLAG", "", (109.22, 147.32), {"1": "VSYS"})
@@ -223,3 +223,47 @@ add("JP1", "Connector_Generic:Conn_01x03", "Lamp supply",
 for index in range(4):
     add(f"H{index + 1}", "Mechanical:MountingHole", "M3", "MountingHole:MountingHole_3.2mm_M3",
         (25.4 + index * 12.7, 388.62), {})
+
+# --- What JLCPCB fits ----------------------------------------------------------
+
+# LCSC part numbers, by (value, footprint). Checked against LCSC on 2026-11-30;
+# stock moves, so confirm each when ordering. JLCPCB "basic" parts (no setup
+# fee) are used where one fits.
+LCSC_PARTS = {
+    ("USB-C power", "Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12"): "C165948",
+    ("1.5A hold", "Fuse:Fuse_1812_4532Metric"): "C20810",
+    ("SMAJ20CA", "Diode_SMD:D_SMA"): "C223987",
+    ("10u 25V", C0805): "C15850",
+    ("CH224A", "Package_SO:SSOP-10-1EP_3.9x4.9mm_P1mm_EP2.1x3.3mm"): "C42459160",
+    ("1u 50V", C0603): "C90540",
+    ("56k", R0603): "C23206",
+    ("AO3401A", "Package_TO_SOT_SMD:SOT-23"): "C15127",
+    ("10k", R0603): "C25804",
+    ("100u 25V", "Capacitor_SMD:CP_Elec_6.3x7.7"): "C72477",
+    # YLPTEC's pin-compatible R-78E5.0-1.0 (7-36 V in); RECOM's own is out of stock.
+    ("R-78E5.0-1.0", "Converter_DCDC:Converter_DCDC_RECOM_R-78E-0.5_THT"): "C22371890",
+    ("SS14", "Diode_SMD:D_SMA"): "C2480",
+    ("100k", R0603): "C25803",
+    ("100n", C0603): "C14663",
+    ("100n 50V", C0603): "C14663",
+    ("4k7", R0603): "C23162",
+    ("33R", R0603): "C23140",
+    ("1k", R0603): "C21190",
+    ("220R", R0603): "C22962",
+    ("Display J1", "Connector_IDC:IDC-Header_2x08_P2.54mm_Vertical"): "C3406",
+    ("MCP45HV51-503E/ST", "Package_SO:TSSOP-14_4.4x5mm_P0.65mm"): "C637120",
+    ("Display J2", "Connector_JST:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical"): "C144395",
+    ("2N7002", "Package_TO_SOT_SMD:SOT-23"): "C8545",
+    ("Keypad", "Connector_PinHeader_1.27mm:PinHeader_2x15_P1.27mm_Vertical"): "C343640",
+    ("Keypad spare pins", "Connector_PinHeader_2.54mm:PinHeader_2x08_P2.54mm_Vertical"): "C68234",
+    ("AO3400A", "Package_TO_SOT_SMD:SOT-23"): "C20917",
+    ("Lamps", "Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical"): "C32713270",
+    ("Lamp supply", "Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical"): "C49257",
+}
+
+# Not fitted by JLCPCB: the Pico and sensor board plug into sockets you fit.
+NOT_ASSEMBLED = {"U1"}
+
+for _part in PARTS:
+    if (_part.value, _part.footprint) in LCSC_PARTS:
+        _part.fields["LCSC"] = LCSC_PARTS[(_part.value, _part.footprint)]

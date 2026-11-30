@@ -6850,6 +6850,15 @@
 				)
 			)
 		)
+		(property "LCSC" "C165948"
+			(at 45.72 66.04 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "A1"
 			(uuid "e4a6f6f7-eaf7-54fb-b384-e2a4bef4e70e")
 		)
@@ -7060,6 +7069,15 @@
 				)
 			)
 		)
+		(property "LCSC" "C20810"
+			(at 88.9 50.8 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "1abf073f-9110-56cc-8e78-35644bb6faae")
 		)
@@ -7147,6 +7165,15 @@
 				)
 			)
 		)
+		(property "LCSC" "C223987"
+			(at 88.9 63.5 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "93fc00fa-18e0-5d05-b2eb-6c4f89fd9480")
 		)
@@ -7226,6 +7253,15 @@
 			)
 		)
 		(property "Description" "Unpolarized capacitor"
+			(at 88.9 73.66 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C15850"
 			(at 88.9 73.66 0)
 			(hide yes)
 			(effects
@@ -7388,6 +7424,15 @@
 			)
 		)
 		(property "Description" "100W USB Type-C PD3.0/2.0, BC1.2 Sink Controller, SSOP-10"
+			(at 139.7 66.04 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C42459160"
 			(at 139.7 66.04 0)
 			(hide yes)
 			(effects
@@ -7588,6 +7633,15 @@
 				)
 			)
 		)
+		(property "LCSC" "C90540"
+			(at 119.38 96.52 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "83d449d1-e391-5dda-bc0b-e8e751ae5a40")
 		)
@@ -7675,6 +7729,15 @@
 				)
 			)
 		)
+		(property "LCSC" "C23206"
+			(at 119.38 106.68 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "afd83390-55cc-5d9d-aaa2-857dd2eac3d5")
 		)
@@ -7754,6 +7817,15 @@
 			)
 		)
 		(property "Description" "-4.0A Id, -30V Vds, P-Channel MOSFET, SOT-23"
+			(at 203.2 55.88 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C15127"
 			(at 203.2 55.88 0)
 			(hide yes)
 			(effects
@@ -7862,6 +7934,15 @@
 				)
 			)
 		)
+		(property "LCSC" "C25804"
+			(at 185.42 71.12 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "571b1acb-08b8-5adc-b705-dace3849953e")
 		)
@@ -7941,6 +8022,15 @@
 			)
 		)
 		(property "Description" "Resistor"
+			(at 185.42 81.28 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C25804"
 			(at 185.42 81.28 0)
 			(hide yes)
 			(effects
@@ -8036,6 +8126,15 @@
 				)
 			)
 		)
+		(property "LCSC" "C72477"
+			(at 226.06 81.28 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "5422a374-6eb6-5636-802c-4ac3d6d2dfce")
 		)
@@ -8115,6 +8214,15 @@
 			)
 		)
 		(property "Description" "1A Step-Down DC/DC-Regulator, 7-28V input, 5V fixed Output Voltage, LM78xx replacement, -40°C to +85°C, SIP3"
+			(at 50.8 154.94 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C22371890"
 			(at 50.8 154.94 0)
 			(hide yes)
 			(effects
@@ -8223,6 +8331,15 @@
 				)
 			)
 		)
+		(property "LCSC" "C15850"
+			(at 30.48 172.72 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "e24a4654-df20-5243-a623-8e7dcafbbcfb")
 		)
@@ -8275,7 +8392,7 @@
 				)
 			)
 		)
-		(property "Value" "10u 10V"
+		(property "Value" "10u 25V"
 			(at 71.12 175.26 90)
 			(effects
 				(font
@@ -8302,6 +8419,15 @@
 			)
 		)
 		(property "Description" "Unpolarized capacitor"
+			(at 71.12 172.72 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C15850"
 			(at 71.12 172.72 0)
 			(hide yes)
 			(effects
@@ -8389,6 +8515,15 @@
 			)
 		)
 		(property "Description" "40V 1A Schottky Diode, SMA"
+			(at 96.52 154.94 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C2480"
 			(at 96.52 154.94 0)
 			(hide yes)
 			(effects
@@ -8559,6 +8694,15 @@
 				)
 			)
 		)
+		(property "LCSC" "C25803"
+			(at 50.8 190.5 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "82e7824e-f74e-5afb-bf36-131bbbec98b6")
 		)
@@ -8646,6 +8790,15 @@
 				)
 			)
 		)
+		(property "LCSC" "C25804"
+			(at 50.8 200.66 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "593e3513-cf0f-5869-8c4a-b7cb670d5aed")
 		)
@@ -8725,6 +8878,15 @@
 			)
 		)
 		(property "Description" "Unpolarized capacitor"
+			(at 50.8 210.82 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C14663"
 			(at 50.8 210.82 0)
 			(hide yes)
 			(effects
@@ -9317,6 +9479,15 @@
 				)
 			)
 		)
+		(property "LCSC" "C23162"
+			(at 342.9 154.94 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "0fc02d1c-c96d-5a22-bf63-4d57a5d48ef3")
 		)
@@ -9404,6 +9575,15 @@
 				)
 			)
 		)
+		(property "LCSC" "C23162"
+			(at 342.9 165.1 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "a5877e4b-721b-5037-a8c4-0c9c827183a2")
 		)
@@ -9483,6 +9663,15 @@
 			)
 		)
 		(property "Description" "Generic connector, double row, 02x08, odd/even pin numbering scheme (row 1 odd numbers, row 2 even numbers), script generated (kicad-library-utils/schlib/autogen/connector/)"
+			(at 515.62 71.12 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C3406"
 			(at 515.62 71.12 0)
 			(hide yes)
 			(effects
@@ -9760,6 +9949,15 @@
 				)
 			)
 		)
+		(property "LCSC" "C23140"
+			(at 414.02 50.8 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "67099866-f6e6-5a82-8cb7-9d3a776ff808")
 		)
@@ -9839,6 +10037,15 @@
 			)
 		)
 		(property "Description" "Resistor"
+			(at 414.02 60.96 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C23140"
 			(at 414.02 60.96 0)
 			(hide yes)
 			(effects
@@ -9934,6 +10141,15 @@
 				)
 			)
 		)
+		(property "LCSC" "C23140"
+			(at 414.02 71.12 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "bc4d246b-78d0-5116-88b0-632777d25ba7")
 		)
@@ -10013,6 +10229,15 @@
 			)
 		)
 		(property "Description" "Resistor"
+			(at 414.02 81.28 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C23140"
 			(at 414.02 81.28 0)
 			(hide yes)
 			(effects
@@ -10108,6 +10333,15 @@
 				)
 			)
 		)
+		(property "LCSC" "C25804"
+			(at 414.02 91.44 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "f1e83a3b-c2f9-52e8-a839-0f028fc60289")
 		)
@@ -10187,6 +10421,15 @@
 			)
 		)
 		(property "Description" "Resistor"
+			(at 414.02 101.6 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C21190"
 			(at 414.02 101.6 0)
 			(hide yes)
 			(effects
@@ -10282,6 +10525,15 @@
 				)
 			)
 		)
+		(property "LCSC" "C25803"
+			(at 414.02 111.76 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "7a53a4f9-b95e-5855-9744-9c300144a8d4")
 		)
@@ -10361,6 +10613,15 @@
 			)
 		)
 		(property "Description" "7/8-bit single +36V (±18V) digital pot, I2C serial interface, volatile memory, TSSOP-14"
+			(at 444.5 190.5 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C637120"
 			(at 444.5 190.5 0)
 			(hide yes)
 			(effects
@@ -10606,6 +10867,15 @@
 				)
 			)
 		)
+		(property "LCSC" "C14663"
+			(at 414.02 228.6 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "152a0bf3-165e-589b-a65c-5b5255066908")
 		)
@@ -10693,6 +10963,15 @@
 				)
 			)
 		)
+		(property "LCSC" "C14663"
+			(at 414.02 238.76 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "a7b66478-7715-5df4-b97b-2fbd2e8269c0")
 		)
@@ -10772,6 +11051,15 @@
 			)
 		)
 		(property "Description" "Generic connector, single row, 01x04, script generated (kicad-library-utils/schlib/autogen/connector/)"
+			(at 535.94 190.5 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C144395"
 			(at 535.94 190.5 0)
 			(hide yes)
 			(effects
@@ -10893,6 +11181,15 @@
 				)
 			)
 		)
+		(property "LCSC" "C8545"
+			(at 510.54 228.6 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "d1ab4896-ab30-55a1-9520-15f514249587")
 		)
@@ -10993,6 +11290,15 @@
 				)
 			)
 		)
+		(property "LCSC" "C25803"
+			(at 482.6 243.84 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "875ce301-8c73-5d7b-9c1e-d0f18508bb79")
 		)
@@ -11072,6 +11378,15 @@
 			)
 		)
 		(property "Description" "Generic connector, double row, 02x15, odd/even pin numbering scheme (row 1 odd numbers, row 2 even numbers), script generated (kicad-library-utils/schlib/autogen/connector/)"
+			(at 60.96 322.58 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C343640"
 			(at 60.96 322.58 0)
 			(hide yes)
 			(effects
@@ -11531,6 +11846,15 @@
 				)
 			)
 		)
+		(property "LCSC" "C22962"
+			(at 116.84 289.56 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "8137440b-8f53-5bce-b179-a97682d08451")
 		)
@@ -11610,6 +11934,15 @@
 			)
 		)
 		(property "Description" "Resistor"
+			(at 116.84 299.72 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C22962"
 			(at 116.84 299.72 0)
 			(hide yes)
 			(effects
@@ -11705,6 +12038,15 @@
 				)
 			)
 		)
+		(property "LCSC" "C22962"
+			(at 116.84 309.88 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "f2f9b52b-2c50-5714-8b6e-c069285aabbb")
 		)
@@ -11784,6 +12126,15 @@
 			)
 		)
 		(property "Description" "Resistor"
+			(at 116.84 320.04 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C22962"
 			(at 116.84 320.04 0)
 			(hide yes)
 			(effects
@@ -11879,6 +12230,15 @@
 				)
 			)
 		)
+		(property "LCSC" "C22962"
+			(at 116.84 330.2 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "a7406d58-fccf-59eb-aea4-7aa11003c43e")
 		)
@@ -11958,6 +12318,15 @@
 			)
 		)
 		(property "Description" "Resistor"
+			(at 116.84 340.36 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C22962"
 			(at 116.84 340.36 0)
 			(hide yes)
 			(effects
@@ -12053,6 +12422,15 @@
 				)
 			)
 		)
+		(property "LCSC" "C22962"
+			(at 116.84 350.52 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "bfed61cb-8c85-52da-a509-904796605507")
 		)
@@ -12132,6 +12510,15 @@
 			)
 		)
 		(property "Description" "Resistor"
+			(at 116.84 360.68 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C22962"
 			(at 116.84 360.68 0)
 			(hide yes)
 			(effects
@@ -12227,6 +12614,15 @@
 				)
 			)
 		)
+		(property "LCSC" "C22962"
+			(at 187.96 289.56 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "d3337bfc-e106-57c6-b856-a9ee7a0ab01c")
 		)
@@ -12306,6 +12702,15 @@
 			)
 		)
 		(property "Description" "Resistor"
+			(at 187.96 299.72 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C22962"
 			(at 187.96 299.72 0)
 			(hide yes)
 			(effects
@@ -12401,6 +12806,15 @@
 				)
 			)
 		)
+		(property "LCSC" "C22962"
+			(at 187.96 309.88 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "3450338a-1a2b-5485-a6ef-3e74c55e7a23")
 		)
@@ -12480,6 +12894,15 @@
 			)
 		)
 		(property "Description" "Resistor"
+			(at 187.96 320.04 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C22962"
 			(at 187.96 320.04 0)
 			(hide yes)
 			(effects
@@ -12575,6 +12998,15 @@
 				)
 			)
 		)
+		(property "LCSC" "C22962"
+			(at 187.96 330.2 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "448fa32d-84f2-5671-9ea8-c9e604abd8ca")
 		)
@@ -12654,6 +13086,15 @@
 			)
 		)
 		(property "Description" "Resistor"
+			(at 187.96 340.36 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C22962"
 			(at 187.96 340.36 0)
 			(hide yes)
 			(effects
@@ -12749,6 +13190,15 @@
 				)
 			)
 		)
+		(property "LCSC" "C22962"
+			(at 187.96 350.52 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "b1983fb7-e3e0-5d90-95e5-8a34a9b2874f")
 		)
@@ -12828,6 +13278,15 @@
 			)
 		)
 		(property "Description" "Generic connector, double row, 02x08, odd/even pin numbering scheme (row 1 odd numbers, row 2 even numbers), script generated (kicad-library-utils/schlib/autogen/connector/)"
+			(at 299.72 322.58 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C68234"
 			(at 299.72 322.58 0)
 			(hide yes)
 			(effects
@@ -13105,6 +13564,15 @@
 				)
 			)
 		)
+		(property "LCSC" "C20917"
+			(at 444.5 317.5 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "c3fd5a51-4f7b-5a3d-b2f9-0224973c4d69")
 		)
@@ -13197,6 +13665,15 @@
 			)
 		)
 		(property "Description" "30V Vds, 5.7A Id, N-Channel MOSFET, SOT-23"
+			(at 444.5 350.52 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C20917"
 			(at 444.5 350.52 0)
 			(hide yes)
 			(effects
@@ -13305,6 +13782,15 @@
 				)
 			)
 		)
+		(property "LCSC" "C25803"
+			(at 414.02 337.82 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "a394b7e5-171c-5e3b-9c10-d8ed26a8542e")
 		)
@@ -13392,6 +13878,15 @@
 				)
 			)
 		)
+		(property "LCSC" "C25803"
+			(at 414.02 370.84 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "937f854e-f4a1-5337-9e60-af8a2a848103")
 		)
@@ -13471,6 +13966,15 @@
 			)
 		)
 		(property "Description" "Generic connector, single row, 01x04, script generated (kicad-library-utils/schlib/autogen/connector/)"
+			(at 535.94 325.12 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C32713270"
 			(at 535.94 325.12 0)
 			(hide yes)
 			(effects
@@ -13584,6 +14088,15 @@
 			)
 		)
 		(property "Description" "Generic connector, single row, 01x03, script generated (kicad-library-utils/schlib/autogen/connector/)"
+			(at 535.94 358.14 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C49257"
 			(at 535.94 358.14 0)
 			(hide yes)
 			(effects

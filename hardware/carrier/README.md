@@ -17,6 +17,7 @@ View → 3D Viewer (Alt+3) shows the assembled board.
 | `design.py` | Every part and every connection. **Edit this**, not the schematic. |
 | `generate_schematic.py` | Writes `carrier.kicad_sch` from `design.py`. |
 | `generate_board.py` | Places the parts, routes the board with Freerouting, pours ground: writes `carrier.kicad_pcb`. **Part positions live here.** |
+| `make_jlcpcb.py` | Writes `jlcpcb/`: the Gerber zip, parts list (BOM) and placement file (CPL) for ordering. |
 | `check_footprints.py` | Checks each part's symbol pins match its footprint pads. |
 | `sexpr.py` | Reads and writes KiCad's file format. |
 | `carrier.kicad_dru` | One custom design rule (ground pin thermal spokes). |
@@ -41,6 +42,7 @@ $cli = 'C:\Program Files\KiCad\10.0\bin\kicad-cli.exe'
 & $py generate_board.py            # about two minutes; --reuse-routes skips routing
 & $cli pcb drc --schematic-parity --severity-all -o drc.rpt carrier.kicad_pcb
 & $cli pcb render --side top --width 1600 --height 1200 --quality high --zoom 1.3 -o carrier-top.png carrier.kicad_pcb
+& $py make_jlcpcb.py
 ```
 
 Expect DRC to report only two warnings: the USB-C footprint's own outline
@@ -166,6 +168,29 @@ otherwise filled with ground.
 
 Tallest parts above the board: the Pico and sensor board stack on their
 sockets (about 25 mm), then the RECOM regulator U3 (about 10 mm).
+
+## Ordering from JLCPCB
+
+1. Upload `jlcpcb/carrier-gerbers.zip`. Defaults are fine: 2 layers, 1.6 mm,
+   HASL lead-free.
+2. Turn on PCB Assembly, top side. Upload `carrier-bom.csv` and
+   `carrier-cpl.csv`.
+3. Check every part shows as matched and in stock. Each line's LCSC number is
+   in `design.LCSC_PARTS`; swap any that are out of stock there and rerun.
+4. In the placement preview, check each part's pin 1 and orientation. KiCad
+   and JLCPCB disagree on the zero angle of some footprints (often SOT-23,
+   SOIC/TSSOP, diodes and electrolytics), and the through-hole connectors'
+   origins are pin 1, not the centre. Rotate any that look wrong there.
+5. Through-hole parts (J2–J6, JP1, U3) can be fitted by JLCPCB at extra cost,
+   or left out and soldered by hand.
+
+Not on the order: two 20-way 2.54 mm female headers for the Pico (U1), which
+you solder in; R15/R16 (DNP); the Pico and the sensor board.
+
+U4 is fed from the Pico's 3.3 V while its high-voltage side comes from VIN, so
+on the Pico's own USB alone it has logic power with V+ at 0 V. The MCP45HVX1
+datasheet (section 4.1) allows either supply to come up first, so this is safe;
+the wiper takes its default when V+ arrives.
 
 ## Still to do
 
