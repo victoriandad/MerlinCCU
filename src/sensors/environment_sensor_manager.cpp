@@ -449,6 +449,7 @@ bool scan_expected_devices()
     next.detected_device_count = 0;
     next.last_error = PICO_ERROR_NONE;
     next.last_scan_ms = to_ms_since_boot(get_absolute_time());
+    std::array<int, kWaveshareDevices.size()> probe_errors = {};
 
     for (std::size_t index = 0; index < kWaveshareDevices.size(); ++index)
     {
@@ -471,15 +472,7 @@ bool scan_expected_devices()
                 g_bus.probe_read(kWaveshareDevices[index].address, kProbeTimeoutUs, result);
         }
         next.devices[index].detected = detected;
-
-        if (detected)
-        {
-            ++next.detected_device_count;
-        }
-        else if (next.last_error == PICO_ERROR_NONE)
-        {
-            next.last_error = result;
-        }
+        probe_errors[index] = result;
     }
 
     (void)sample_local_conditions(next, next.last_scan_ms);
@@ -488,6 +481,19 @@ bool scan_expected_devices()
         if (presence.device == EnvironmentSensorDevice::Sgp40 && next.air_quality_raw_valid)
         {
             presence.detected = true;
+        }
+    }
+
+    // The SGP40 does not ACK a bare one-byte read, so its probe fails even
+    // when it is fitted; a valid raw signal above proves it is there. Take
+    // the error only from devices still missing, so a working board shows
+    // no error. A missing device's probe error outranks a read error.
+    for (std::size_t index = 0; index < next.devices.size(); ++index)
+    {
+        if (!next.devices[index].detected && probe_errors[index] != PICO_ERROR_NONE)
+        {
+            next.last_error = probe_errors[index];
+            break;
         }
     }
 
