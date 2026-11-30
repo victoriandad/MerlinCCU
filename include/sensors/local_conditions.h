@@ -105,4 +105,27 @@ void format_metric(LocalConditionMetric metric,
                    const environment_sensor_manager::EnvironmentSensorStatus& status, char* out,
                    size_t out_size);
 
+/// @brief A room reading published to Home Assistant (#157).
+enum class RoomReading : uint8_t
+{
+    Temperature,
+    Humidity,
+    Pressure,
+    VocIndex,
+    AirQuality,
+};
+
+/// @brief The MQTT payload Home Assistant reads `None` as unknown.
+inline constexpr char kHomeAssistantUnknownPayload[] = "None";
+
+/// @brief Formats `reading` as the MQTT state Home Assistant takes: a bare
+/// number in °C, % or hPa to one decimal, the whole VOC Index, or the air
+/// quality as `learning`, `fresh`, `normal`, `stale` or `poor`.
+/// @details Calibrated room values, as Local Conditions shows. With no
+/// reading it writes `None`, so HA shows unknown instead of keeping an old
+/// value.
+void format_home_assistant_state(RoomReading reading,
+                                 const environment_sensor_manager::EnvironmentSensorStatus& status,
+                                 char* out, size_t out_size);
+
 } // namespace local_conditions

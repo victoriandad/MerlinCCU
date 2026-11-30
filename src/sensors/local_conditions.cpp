@@ -315,4 +315,102 @@ void format_metric(LocalConditionMetric metric, const EnvironmentSensorStatus& s
     }
 }
 
+namespace
+{
+
+/// @brief Writes a value held in tenths, such as 214 as `21.4`.
+void write_tenths(int32_t tenths, char* out, size_t out_size)
+{
+    const bool negative = tenths < 0;
+    const uint32_t magnitude =
+        negative ? static_cast<uint32_t>(-static_cast<int64_t>(tenths)) : static_cast<uint32_t>(tenths);
+    std::snprintf(out, out_size, "%s%lu.%lu", negative ? "-" : "",
+                  static_cast<unsigned long>(magnitude / 10U),
+                  static_cast<unsigned long>(magnitude % 10U));
+}
+
+/// @brief Rounds `value` to the nearest multiple of `divisor`, halves away
+/// from zero, and returns the quotient.
+int32_t round_div(int32_t value, int32_t divisor)
+{
+    const int32_t half = divisor / 2;
+    return value < 0 ? (value - half) / divisor : (value + half) / divisor;
+}
+
+/// @brief Lower-case air-quality state for Home Assistant's enum sensor.
+const char* home_assistant_band(uint16_t voc_index)
+{
+    if (voc_index <= kVocFreshMaxIndex)
+    {
+        return "fresh";
+    }
+    if (voc_index <= kVocNormalMaxIndex)
+    {
+        return "normal";
+    }
+    if (voc_index <= kVocStaleMaxIndex)
+    {
+        return "stale";
+    }
+    return "poor";
+}
+
+} // namespace
+
+void format_home_assistant_state(RoomReading reading, const EnvironmentSensorStatus& status,
+                                 char* out, size_t out_size)
+{
+    if (out == nullptr || out_size == 0U)
+    {
+        return;
+    }
+    std::snprintf(out, out_size, "%s", kHomeAssistantUnknownPayload);
+
+    constexpr int32_t kCentiPerTenth = 10;
+    constexpr int32_t kMilliPercentPerTenth = 100;
+    constexpr int32_t kPascalsPerTenthHpa = 10;
+    switch (reading)
+    {
+    case RoomReading::Temperature:
+        if (bme_reading_present(status))
+        {
+            write_tenths(round_div(status.bme_temperature_centi_celsius, kCentiPerTenth), out,
+                         out_size);
+        }
+        return;
+    case RoomReading::Humidity:
+        if (bme_reading_present(status))
+        {
+            write_tenths(round_div(static_cast<int32_t>(status.bme_humidity_milli_percent),
+                                   kMilliPercentPerTenth),
+                         out, out_size);
+        }
+        return;
+    case RoomReading::Pressure:
+        if (bme_reading_present(status))
+        {
+            write_tenths(
+                round_div(static_cast<int32_t>(status.bme_pressure_pa), kPascalsPerTenthHpa), out,
+                out_size);
+        }
+        return;
+    case RoomReading::VocIndex:
+        if (voc_reading_present(status))
+        {
+            std::snprintf(out, out_size, "%u", static_cast<unsigned>(status.voc_index));
+        }
+        return;
+    case RoomReading::AirQuality:
+        if (voc_reading_present(status))
+        {
+            std::snprintf(out, out_size, "%s", home_assistant_band(status.voc_index));
+        }
+        else if (status.enabled && status.air_quality_raw_valid)
+        {
+            std::snprintf(out, out_size, "%s", "learning");
+        }
+        return;
+    }
+}
+
 } // namespace local_conditions
