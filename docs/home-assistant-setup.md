@@ -107,6 +107,25 @@ long-run health diagnostics (#155): Last reset (`power_on`, `reset_pin`,
 (bytes, both worst case since boot). A Heap arena that keeps rising over
 days points at a leak.
 
+### Room readings
+
+With the sensor board fitted, each CCU also reports its room (#157):
+
+| Entity | State | Notes |
+| --- | --- | --- |
+| Temperature | °C, one decimal | Calibrated, as Local Conditions shows. |
+| Humidity | %, one decimal | Corrected for the calibrated temperature. |
+| Pressure | hPa, one decimal | Sea level once the unit's height is set. |
+| VOC index | 1 to 500 | Sensirion's VOC Index; 100 is the room's usual air. |
+| Air quality | `learning`, `fresh`, `normal`, `stale` or `poor` | The band Local Conditions shows. |
+
+The first four carry device classes and `state_class: measurement`, so HA
+keeps long-term statistics and draws history graphs. A value goes out only
+when it changes at that precision, about every 10 s at most. With no reading
+(no board, a failed read, the first minutes after a start) the state is
+unknown rather than the last value. Calibrate each unit first
+(docs/environment-sensor-calibration.md).
+
 ### Seeing the panels on a dashboard
 
 Each CCU also has a **Screen** image entity (#159): a PNG of what its panel

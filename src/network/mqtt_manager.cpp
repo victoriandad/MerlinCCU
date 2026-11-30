@@ -1,9 +1,11 @@
 #include "mqtt_manager.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <cstring>
 #include <limits>
+#include <utility>
 
 #include "alert_controller.h"
 #include "config_fields.h"
@@ -19,6 +21,7 @@
 #include "lwip/apps/mqtt.h"
 #include "lwip/dns.h"
 #include "lwip/inet.h"
+#include "local_conditions.h"
 #include "lwip/ip_addr.h"
 #include "mqtt_commands.h"
 #include "ota_manager.h"
@@ -91,6 +94,13 @@ enum class SensorId : uint8_t
     Uptime,
     StackFree,
     HeapArena,
+    // The room, from the sensor board (#157), in local_conditions::RoomReading
+    // order.
+    RoomTemperature,
+    RoomHumidity,
+    RoomPressure,
+    RoomVocIndex,
+    RoomAirQuality,
     // The panel as a picture for dashboards (#159): an HA image entity whose
     // PNG is published by publish_screen_image(), not the value table.
     Screen,
@@ -179,6 +189,14 @@ constexpr SensorDescriptor kSensorDescriptors[] = {
     {"Uptime", "uptime", "mdi:timer-outline", true, nullptr, kNoCommand},
     {"Stack free", "stack_free", "mdi:layers-outline", true, nullptr, kNoCommand},
     {"Heap arena", "heap_arena", "mdi:memory", true, nullptr, kNoCommand},
+    // Calibrated room readings (#157); units and classes are added in
+    // build_discovery_payload() so HA keeps long-term statistics.
+    {"Temperature", "temperature", nullptr, false, nullptr, kNoCommand},
+    {"Humidity", "humidity", nullptr, false, nullptr, kNoCommand},
+    {"Pressure", "pressure", nullptr, false, nullptr, kNoCommand},
+    {"VOC index", "voc_index", "mdi:air-filter", false, nullptr, kNoCommand},
+    {"Air quality", "air_quality", "mdi:air-filter", false,
+     "[\"learning\",\"fresh\",\"normal\",\"stale\",\"poor\"]", kNoCommand},
     {"Screen", "screen", "mdi:monitor-screenshot", false, nullptr, kNoCommand},
     {nullptr, nullptr, nullptr, false, nullptr, Target::AlertLamp},
     {nullptr, nullptr, nullptr, false, nullptr, Target::TestLamp},
@@ -1072,6 +1090,24 @@ bool build_discovery_payload(SensorId sensor_id)
         add("%s", ",\"device_class\":\"data_size\",\"unit_of_measurement\":\"B\","
                   "\"state_class\":\"measurement\"");
         break;
+    // Device classes give HA its icons, unit conversion and history graphs;
+    // state_class measurement keeps long-term statistics (#157).
+    case SensorId::RoomTemperature:
+        add("%s", ",\"device_class\":\"temperature\",\"unit_of_measurement\":\"\xC2\xB0"
+                  "C\",\"state_class\":\"measurement\",\"suggested_display_precision\":1");
+        break;
+    case SensorId::RoomHumidity:
+        add("%s", ",\"device_class\":\"humidity\",\"unit_of_measurement\":\"%\","
+                  "\"state_class\":\"measurement\",\"suggested_display_precision\":0");
+        break;
+    case SensorId::RoomPressure:
+        add("%s", ",\"device_class\":\"atmospheric_pressure\",\"unit_of_measurement\":"
+                  "\"hPa\",\"state_class\":\"measurement\",\"suggested_display_precision\":1");
+        break;
+    case SensorId::RoomVocIndex:
+        // Sensirion's index has no unit, and no HA device class fits it.
+        add("%s", ",\"state_class\":\"measurement\"");
+        break;
     case SensorId::Screen:
         add("%s", ",\"content_type\":\"image/png\"");
         break;
@@ -1256,6 +1292,25 @@ void update_sensor_values(const WifiStatus& wifi_status,
     std::snprintf(number_text, sizeof(number_text), "%lu",
                   static_cast<unsigned long>(console.heap_status.arena_bytes));
     set_value(SensorId::HeapArena, console.heap_status.valid ? number_text : "");
+
+    // Room readings change about every 10 s sample; only a change at the
+    // published precision goes out. No reading sends `None`, which HA shows
+    // as unknown (#157).
+    constexpr std::array<std::pair<SensorId, local_conditions::RoomReading>, 5U> kRoomReadings = {{
+        {SensorId::RoomTemperature, local_conditions::RoomReading::Temperature},
+        {SensorId::RoomHumidity, local_conditions::RoomReading::Humidity},
+        {SensorId::RoomPressure, local_conditions::RoomReading::Pressure},
+        {SensorId::RoomVocIndex, local_conditions::RoomReading::VocIndex},
+        {SensorId::RoomAirQuality, local_conditions::RoomReading::AirQuality},
+    }};
+    const environment_sensor_manager::EnvironmentSensorStatus& environment =
+        environment_sensor_manager::status();
+    for (const auto& [sensor_id, reading] : kRoomReadings)
+    {
+        auto& value = g_current_sensor_values[sensor_index(sensor_id)];
+        local_conditions::format_home_assistant_state(reading, environment, value.data(),
+                                                      value.size());
+    }
 
     set_value(SensorId::AlertLamp,
               mqtt_commands::option_name(Target::AlertLamp,

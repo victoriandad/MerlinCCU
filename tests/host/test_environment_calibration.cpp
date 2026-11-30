@@ -154,6 +154,47 @@ HOST_TEST(air_quality_shows_learning_until_the_index_starts)
     EXPECT_TRUE(std::strcmp(text, "112") == 0);
 }
 
+HOST_TEST(home_assistant_states_are_bare_numbers_or_none)
+{
+    using local_conditions::RoomReading;
+    environment_sensor_manager::EnvironmentSensorStatus sensor = {};
+    sensor.enabled = true;
+    char text[16] = {};
+    const auto state = [&](RoomReading reading)
+    {
+        local_conditions::format_home_assistant_state(reading, sensor, text, sizeof(text));
+        return text;
+    };
+
+    // No reading yet: HA shows unknown.
+    EXPECT_TRUE(std::strcmp(state(RoomReading::Temperature), "None") == 0);
+    EXPECT_TRUE(std::strcmp(state(RoomReading::VocIndex), "None") == 0);
+    EXPECT_TRUE(std::strcmp(state(RoomReading::AirQuality), "None") == 0);
+
+    sensor.bme_reading_valid = true;
+    sensor.bme_temperature_centi_celsius = 2146;
+    sensor.bme_humidity_milli_percent = 47349U;
+    sensor.bme_pressure_pa = 101155U;
+    EXPECT_TRUE(std::strcmp(state(RoomReading::Temperature), "21.5") == 0);
+    EXPECT_TRUE(std::strcmp(state(RoomReading::Humidity), "47.3") == 0);
+    EXPECT_TRUE(std::strcmp(state(RoomReading::Pressure), "1011.6") == 0);
+    sensor.bme_temperature_centi_celsius = -255;
+    EXPECT_TRUE(std::strcmp(state(RoomReading::Temperature), "-2.6") == 0);
+    sensor.bme_temperature_centi_celsius = -4;
+    EXPECT_TRUE(std::strcmp(state(RoomReading::Temperature), "0.0") == 0);
+
+    sensor.air_quality_raw_valid = true;
+    EXPECT_TRUE(std::strcmp(state(RoomReading::AirQuality), "learning") == 0);
+    EXPECT_TRUE(std::strcmp(state(RoomReading::VocIndex), "None") == 0);
+    sensor.voc_index_valid = true;
+    sensor.voc_index = 251U;
+    EXPECT_TRUE(std::strcmp(state(RoomReading::AirQuality), "poor") == 0);
+    EXPECT_TRUE(std::strcmp(state(RoomReading::VocIndex), "251") == 0);
+
+    sensor.enabled = false;
+    EXPECT_TRUE(std::strcmp(state(RoomReading::Humidity), "None") == 0);
+}
+
 HOST_TEST(temperature_offset_formats_with_one_decimal)
 {
     char text[12] = {};
