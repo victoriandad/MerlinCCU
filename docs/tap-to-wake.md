@@ -32,12 +32,13 @@ jolt. The Pico itself never sleeps, so "wake" means the display.
 
 | Setting | Jolt between two samples |
 | --- | --- |
-| High | 0.12 g |
-| Medium | 0.24 g |
-| Low | 0.48 g |
+| High | 0.06 g |
+| Medium | 0.12 g |
+| Low | 0.24 g |
 
-These are starting values set on the bench, with the sensor board loose on a
-table. A wall-mounted unit couples to the wall differently: a firm tap on the
+These were set on the bench, with the sensor board loose on a table: at
+0.24 g a knuckle knock on the table woke the screen but a finger tap did
+not (2026-11-30), so the levels were halved. A wall-mounted unit couples to the wall differently: a firm tap on the
 case should wake it every time and footsteps or a closing door should not.
 Move the values in `src/sensors/tap_to_wake.cpp` once a unit is mounted.
 

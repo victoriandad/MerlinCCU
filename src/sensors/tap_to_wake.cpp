@@ -5,11 +5,13 @@ namespace tap_to_wake
 namespace
 {
 
-// The jolt between successive 100 Hz samples. Starting values, each level
-// double the one above; see docs/tap-to-wake.md for how they were checked.
-constexpr uint16_t kHighThresholdMilliG = 120U;
-constexpr uint16_t kMediumThresholdMilliG = 240U;
-constexpr uint16_t kLowThresholdMilliG = 480U;
+// The jolt between successive 100 Hz samples, each level double the one
+// above. On the bench (board loose on a table, 2026-11-30) a knuckle knock
+// cleared 0.24 g but a finger tap did not, so Medium is 0.12 g; see
+// docs/tap-to-wake.md.
+constexpr uint16_t kHighThresholdMilliG = 60U;
+constexpr uint16_t kMediumThresholdMilliG = 120U;
+constexpr uint16_t kLowThresholdMilliG = 240U;
 
 } // namespace
 
