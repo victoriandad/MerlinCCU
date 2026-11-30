@@ -629,6 +629,20 @@ bool select_time_zone_slot(ConsoleState& console_state, uint8_t slot)
         });
 }
 
+bool save_tap_threshold(uint16_t milli_g)
+{
+    return persist_runtime_config_change(
+        [milli_g](RuntimeConfig& settings)
+        {
+            if (settings.tap_threshold_milli_g == milli_g)
+            {
+                return false;
+            }
+            settings.tap_threshold_milli_g = milli_g;
+            return true;
+        });
+}
+
 bool select_screen_saver(ScreenSaverSelection selection)
 {
     return persist_runtime_config_change(

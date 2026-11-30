@@ -22,6 +22,7 @@ enum class PageType : uint8_t
     Key,        ///< Any of the ten softkeys; body empty apart from footer and notice.
     Body,       ///< Softkeys on row 5 only; body uses rows 1-4.
     Diagnostic, ///< Softkeys on row 5 only; free-form test content.
+    Tuning,     ///< Softkeys on rows 3-5; body in rows 1-2 shows their effect (PAGE-6).
 };
 
 /// @brief What makes the main loop redraw a page whose state has not changed.

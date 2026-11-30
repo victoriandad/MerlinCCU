@@ -934,7 +934,10 @@ void sync(ConsoleState& console_state)
           !environment_status.bme_reading_valid &&
           environment_status.bme_read_error != kNoErrorCode) ||
          (sgp40_detected && !environment_status.air_quality_raw_valid &&
-          environment_status.air_quality_read_error != kNoErrorCode));
+          environment_status.air_quality_read_error != kNoErrorCode) ||
+         // The motion sensor would not start or stopped answering, so taps
+         // no longer wake the screen (#223).
+         environment_status.tap_error != kNoErrorCode);
     // An ENV SENSOR accepted for good is forgotten only once the board is
     // seen working, not merely when the fault clears: the board reads as
     // not yet probed for a moment at every start.

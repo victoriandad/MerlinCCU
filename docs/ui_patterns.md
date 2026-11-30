@@ -163,15 +163,18 @@ corrected.
 - Source: `screens::draw_history_graph_frame()` and
   `history_graph_caption_y()`, with `GraphPlotArea`, `graph_plot_x()` and
   `graph_plot_y()` for the points, in `include/display/screens_shared.h`.
-  Used by the Share detail graph and the Local Conditions graph.
+  Used by the Share detail graph, the Local Conditions graph and the Tap
+  Test page.
 - Rules: the plot starts at the content-top line and spans
   `ui_layout::kGraphLeftX` to the same margin on the right. The maximum,
   middle and minimum axis values are right-aligned to its left, with a tick
   at the middle. The start and end of the period sit beneath it, for example
   `24H AGO` and `NOW`, or the share period and `NOW`. Only the plot height
-  varies: a page with rows beneath its graph uses a shorter plot. An optional
-  caption line goes at `history_graph_caption_y()`. Map points through the
-  shared helpers rather than page-local arithmetic.
+  varies: a page with rows beneath its graph uses a shorter plot, and a
+  tuning page (PAGE-6) sizes it to end, caption included, above the row 3
+  labels. An optional caption line goes at `history_graph_caption_y()`. Map
+  points through the shared helpers rather than page-local arithmetic. Tap
+  Test draws bars rather than a line, with a dashed line at the threshold.
 
 ### Table
 

@@ -641,6 +641,12 @@ bool apply_softkey_route(SoftKeyRoute route, uint8_t slot)
         return settings_controller::reset_font_choices();
     case SoftKeyRoute::SelectFontFace:
         return settings_controller::select_font_face(g_console_state, slot);
+    case SoftKeyRoute::DecreaseTapThreshold:
+        return status_controller::step_tap_threshold(g_console_state, -1);
+    case SoftKeyRoute::IncreaseTapThreshold:
+        return status_controller::step_tap_threshold(g_console_state, 1);
+    case SoftKeyRoute::SaveTapThreshold:
+        return settings_controller::save_tap_threshold(g_console_state.tap_test_threshold_milli_g);
     case SoftKeyRoute::PressHomeControl:
     {
         HomeControls& controls = g_console_state.home_controls;
@@ -1077,6 +1083,17 @@ bool set_environment_sensor_status(
 {
     if (!status_controller::set_environment_sensor_status(g_console_state,
                                                            environment_sensor_status))
+    {
+        return false;
+    }
+
+    update_softkeys_from_state();
+    return true;
+}
+
+bool set_tap_trace(const environment_sensor_manager::TapTrace& trace)
+{
+    if (!status_controller::set_tap_trace(g_console_state, trace))
     {
         return false;
     }

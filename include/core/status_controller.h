@@ -44,6 +44,25 @@ bool set_environment_sensor_status(
     ConsoleState& console_state,
     const environment_sensor_manager::EnvironmentSensorStatus& environment_sensor_status);
 
+/// @brief Updates the Tap Test graph and counts (#223).
+bool set_tap_trace(ConsoleState& console_state,
+                   const environment_sensor_manager::TapTrace& trace);
+
+/// @brief Sensors page keys: TAP TEST at L5.
+void build_sensors_softkeys(ConsoleState& console_state, SoftKeyMap& softkeys);
+
+/// @brief Tap Test keys (#223): THRESHOLD - and + at L3 and R3, SAVE at L4
+/// while the threshold differs from the saved one, and the saved value at R4.
+void build_tap_test_softkeys(ConsoleState& console_state, SoftKeyMap& softkeys);
+
+/// @brief Starts a Tap Test at the saved threshold, or the default when tap
+/// to wake is off.
+void enter_tap_test(ConsoleState& console_state);
+
+/// @brief Moves the threshold being tried one step (`direction` < 0 down).
+/// @return True when it changed.
+bool step_tap_threshold(ConsoleState& console_state, int direction);
+
 /// @brief Updates the keypad diagnostics snapshot shown by the UI.
 bool set_keypad_monitor_status(ConsoleState& console_state, const KeypadMonitorStatus& keypad_status);
 

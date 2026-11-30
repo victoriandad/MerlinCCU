@@ -154,6 +154,10 @@ bool select_time_zone_slot(ConsoleState& console_state, uint8_t slot);
 /// @brief Updates the selected screen saver when the user chooses a new stub.
 bool select_screen_saver(ScreenSaverSelection selection);
 
+/// @brief Stores `milli_g` as this unit's tap-to-wake threshold (#223).
+/// @return True when it was saved.
+bool save_tap_threshold(uint16_t milli_g);
+
 /// @brief Toggles whether the local web configuration server may run.
 bool toggle_remote_config_enabled();
 

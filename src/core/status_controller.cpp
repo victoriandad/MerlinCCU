@@ -3,8 +3,11 @@
 #include <array>
 #include <cstdio>
 
+#include "config_manager.h"
+#include "console_controller_internal.h"
 #include "settings_controller.h"
 #include "softkey_builders.h"
+#include "tap_to_wake.h"
 
 namespace status_controller
 {
@@ -54,7 +57,11 @@ bool environment_sensor_status_matches(
         lhs.air_quality_last_read_ms !=                 rhs.air_quality_last_read_ms ||
         lhs.air_quality_read_error !=                   rhs.air_quality_read_error ||
         lhs.air_quality_history_count !=                rhs.air_quality_history_count ||
-        lhs.voc_index_history !=                        rhs.voc_index_history)
+        lhs.voc_index_history !=                        rhs.voc_index_history ||
+        lhs.tap_threshold_milli_g !=                    rhs.tap_threshold_milli_g ||
+        lhs.tap_listening !=                            rhs.tap_listening ||
+        lhs.tap_error !=                                rhs.tap_error ||
+        lhs.last_tap_ms !=                              rhs.last_tap_ms)
     {
         return false;
     }
@@ -420,6 +427,83 @@ void build_status_softkeys(ConsoleState& /*console_state*/, SoftKeyMap& softkeys
     softkey::set(softkeys, SoftKeyId::Right3,
                  softkey::navigate("GREYSCALE", MenuPage::GreyscaleTest));
     softkey::set(softkeys, SoftKeyId::Right4, softkey::navigate("KEYPAD", MenuPage::KeypadDebug));
+}
+
+bool set_tap_trace(ConsoleState& console_state, const environment_sensor_manager::TapTrace& trace)
+{
+    const environment_sensor_manager::TapTrace& current = console_state.tap_trace;
+    if (current.active == trace.active && current.point_count == trace.point_count &&
+        current.peak_milli_g == trace.peak_milli_g && current.tap_count == trace.tap_count &&
+        current.overrun_count == trace.overrun_count)
+    {
+        return false;
+    }
+    console_state.tap_trace = trace;
+    return true;
+}
+
+void build_sensors_softkeys(ConsoleState& /*console_state*/, SoftKeyMap& softkeys)
+{
+    softkey::set(softkeys, SoftKeyId::Left5, softkey::navigate("TAP TEST", MenuPage::TapTest));
+}
+
+void enter_tap_test(ConsoleState& console_state)
+{
+    const uint16_t saved = config_manager::settings().tap_threshold_milli_g;
+    console_state.tap_test_threshold_milli_g =
+        saved == tap_to_wake::kOff ? tap_to_wake::kDefaultMilliG : saved;
+}
+
+bool step_tap_threshold(ConsoleState& console_state, int direction)
+{
+    const uint16_t next = tap_to_wake::step(console_state.tap_test_threshold_milli_g, direction);
+    if (next == console_state.tap_test_threshold_milli_g)
+    {
+        return false;
+    }
+    console_state.tap_test_threshold_milli_g = next;
+    return true;
+}
+
+void build_tap_test_softkeys(ConsoleState& console_state, SoftKeyMap& softkeys)
+{
+    namespace cci = console_controller::console_controller_internal;
+    // Without a live graph there is nothing to tune against, so the keys stay
+    // blank (SK-5) and the page shows why.
+    if (!console_state.tap_trace.active)
+    {
+        return;
+    }
+    const uint16_t trying = console_state.tap_test_threshold_milli_g;
+    char trying_text[12] = {};
+    tap_to_wake::format(trying, trying_text, sizeof(trying_text));
+
+    // Each step key shows the value it moves (SK-3), and is blank at the end
+    // of the range, where it cannot act (SK-5).
+    if (tap_to_wake::step(trying, -1) != trying)
+    {
+        softkey::set(softkeys, SoftKeyId::Left3,
+                     softkey::step(cci::build_selection_softkey_label(SoftKeyId::Left3,
+                                                                      "THRESHOLD -", trying_text),
+                                   SoftKeyRoute::DecreaseTapThreshold));
+    }
+    if (tap_to_wake::step(trying, 1) != trying)
+    {
+        softkey::set(softkeys, SoftKeyId::Right3,
+                     softkey::step(cci::build_selection_softkey_label(SoftKeyId::Right3,
+                                                                      "THRESHOLD +", trying_text),
+                                   SoftKeyRoute::IncreaseTapThreshold));
+    }
+
+    const uint16_t saved = config_manager::settings().tap_threshold_milli_g;
+    if (saved != trying)
+    {
+        softkey::set(softkeys, SoftKeyId::Left4,
+                     softkey::action("SAVE", SoftKeyRoute::SaveTapThreshold));
+    }
+    char saved_text[12] = {};
+    tap_to_wake::format(saved, saved_text, sizeof(saved_text));
+    softkey::set(softkeys, SoftKeyId::Right4, softkey::status(SoftKeyId::Right4, "SAVED", saved_text));
 }
 
 } // namespace status_controller
