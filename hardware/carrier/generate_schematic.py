@@ -146,6 +146,24 @@ def prop(name: str, value: str, x: float, y: float, hide: bool = False, angle: i
     return node
 
 
+def schematic_value(part: design.Part) -> str:
+    """The Value field as shown on the sheet; the board copies it so they match."""
+    return part.value + (" (DNP)" if part.dnp else "")
+
+
+def in_bom(part: design.Part) -> bool:
+    """Power flags and bare mounting holes are not parts anyone buys."""
+    return not part.ref.startswith("#") and not part.lib_id.startswith("Mechanical:")
+
+
+def symbol_fields(part: design.Part, flat: list) -> dict[str, str]:
+    """The hidden fields the symbol carries: its datasheet, description and extras."""
+    lib_props = {str(p[1]): str(p[2]) for p in sexpr.find_all(flat, "property")}
+    fields = {name: lib_props.get(name, "") for name in ("Datasheet", "Description")}
+    fields.update(part.fields)
+    return fields
+
+
 def instance(part: design.Part, flat: list, pins: list[dict]) -> list:
     x, y = part.at
     lib_props = {p[1]: p for p in sexpr.find_all(flat, "property")}
@@ -165,18 +183,13 @@ def instance(part: design.Part, flat: list, pins: list[dict]) -> list:
     # A field turns with its symbol; giving it the symbol's angle keeps it level.
     text_angle = part.rotation if part.rotation == 90 else 0
     node = ["symbol", ["lib_id", q(part.lib_id)], ["at", x, y, part.rotation], ["unit", 1],
-            ["exclude_from_sim", "no"], ["in_bom", "no" if is_flag else "yes"],
+            ["exclude_from_sim", "no"], ["in_bom", "yes" if in_bom(part) else "no"],
             ["on_board", "no" if is_flag else "yes"], ["dnp", "yes" if part.dnp else "no"],
             ["uuid", q(uid("symbol", part.ref))],
             prop("Reference", part.ref, *ref_at, hide=is_flag, angle=text_angle),
-            prop("Value", part.value + (" (DNP)" if part.dnp else ""), *value_at,
-                 angle=text_angle),
-            prop("Footprint", part.footprint, x, y, hide=True),
-            prop("Datasheet", str(lib_props["Datasheet"][2]) if "Datasheet" in lib_props else "",
-                 x, y, hide=True),
-            prop("Description", str(lib_props["Description"][2]) if "Description" in lib_props else "",
-                 x, y, hide=True)]
-    for name, value in part.fields.items():
+            prop("Value", schematic_value(part), *value_at, angle=text_angle),
+            prop("Footprint", part.footprint, x, y, hide=True)]
+    for name, value in symbol_fields(part, flat).items():
         node.append(prop(name, value, x, y, hide=True))
     for pin in pins:
         node.append(["pin", q(pin["number"]), ["uuid", q(uid("pin", part.ref, pin["number"]))]])

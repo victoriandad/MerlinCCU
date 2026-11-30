@@ -1,0 +1,357 @@
+"""Lay out the carrier board from design.py and route it with Freerouting.
+
+Run with KiCad's Python, which provides pcbnew:
+
+    "C:\\Program Files\\KiCad\\10.0\\bin\\python.exe" generate_board.py
+
+Steps:
+1. Place every footprint at the position in PLACEMENT, give each pad its net,
+   and draw the board outline, mounting holes and silkscreen labels.
+2. Export the board to Freerouting's Specctra format (carrier.dsn), run
+   Freerouting (Java 25 or newer, hardware/tools/freerouting-*.jar), and
+   import the routed session (carrier.ses).
+3. Pour ground on both copper layers and save carrier.kicad_pcb.
+
+Board coordinates are millimetres from the top-left corner; y grows down.
+The top edge faces the display, the bottom edge holds the USB-C socket.
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pcbnew
+
+import design
+from generate_schematic import (flattened_symbol, resolve_pins, schematic_value, symbol_fields,
+                                symbol_pins, uid)
+
+HERE = Path(__file__).resolve().parent
+TOOLS = HERE.parent / "tools"
+FOOTPRINTS = Path(os.environ.get(
+    "KICAD10_FOOTPRINT_DIR", r"C:\Program Files\KiCad\10.0\share\kicad\footprints"))
+BOARD_FILE = HERE / "carrier.kicad_pcb"
+DSN_FILE = HERE / "carrier.dsn"
+SES_FILE = HERE / "carrier.ses"
+
+# Board size: fits behind the keypad, below the display. Confirm against the
+# panel before ordering (#230).
+BOARD_WIDTH = 100.0
+BOARD_HEIGHT = 70.0
+MOUNTING_INSET = 4.0  # M3 hole centres from each edge.
+EDGE_CLEARANCE = 0.5  # Ground pour keeps this far from the board edge.
+
+# Freerouting passes; it stops early once every connection is routed.
+ROUTING_PASSES = 40
+
+# Net classes. Power nets carry up to 1 A; 0.6 mm on 1 oz copper stays cool.
+NET_CLASSES = {
+    "Default": {"track_width": 0.25, "via_diameter": 0.6, "via_drill": 0.3},
+    "Power": {"track_width": 0.6, "via_diameter": 0.8, "via_drill": 0.4},
+}
+CLEARANCE = 0.2  # Well inside JLCPCB's 2-layer limits.
+ROUTING_CLEARANCE = 0.21
+# Freerouting narrows tracks to reach fine-pitch pads (TSSOP, SSOP).
+MIN_TRACK_WIDTH = 0.15
+# The schematic's nets are local labels on the root sheet, which KiCad names
+# "/<label>"; the board uses the same names so "Update PCB" finds no changes.
+SCHEMATIC_NET_PREFIX = "/"
+POWER_NETS = ("GND", "VBUS", "VIN", "V15", "+5V", "VSYS", "LAMP_V", "LAMP1_N", "LAMP2_N")
+
+# Where each footprint goes: courtyard centre (x, y) and rotation in degrees
+# (counter-clockwise, as KiCad shows it).
+PLACEMENT: dict[str, tuple[float, float, float]] = {
+    # Pico, USB end to the right. Pins 1-20 (GPIO0-15) along the top edge,
+    # pins 21-40 (GPIO16-28 and power) along the bottom.
+    "U1": (36.0, 32.0, -90),
+    "R15": (66.0, 41.0, 0),
+    "R16": (66.0, 44.0, 0),
+    # Display J1 ribbon, above the Pico's GPIO0-5.
+    "J2": (47.0, 7.0, 90),
+    "R7": (40.0, 16.0, 90), "R8": (43.2, 16.0, 90), "R9": (46.4, 16.0, 90),
+    "R10": (49.6, 16.0, 90), "R6": (52.8, 16.0, 90), "R11": (56.0, 16.0, 90),
+    "R12": (59.2, 16.0, 90),
+    # Display J2 lead, brightness and low power, top left.
+    "J3": (20.0, 5.5, 0),
+    "U4": (20.0, 16.0, 0),
+    "C7": (13.0, 16.0, 0),
+    "C8": (27.0, 16.0, 0),
+    "Q2": (29.5, 6.0, 0),
+    "R13": (29.5, 10.5, 0),
+    # Lamp drivers, top right.
+    "J6": (80.0, 5.0, 90),
+    "JP1": (80.0, 10.0, 90),
+    "Q3": (73.0, 15.0, 0),
+    "Q4": (80.0, 15.0, 0),
+    "R17": (73.0, 19.5, 0),
+    "R18": (80.0, 19.5, 0),
+    # 5 V regulator, 15 V switch, supply sense, right middle.
+    "U3": (78.0, 28.0, 0),
+    "C4": (74.0, 35.0, 0),
+    "C5": (82.0, 35.0, 0),
+    "D1": (78.0, 39.0, 180),
+    "C3": (92.0, 28.0, 0),
+    "Q1": (92.0, 36.0, 0),
+    "R2": (89.0, 40.5, 0),
+    "R3": (95.0, 40.5, 0),
+    "R4": (68.0, 50.0, 0),
+    "R5": (68.0, 53.0, 0),
+    "C6": (68.0, 56.0, 0),
+    # Power in, bottom right; J1 is placed by its own rule below.
+    "U2": (80.0, 50.0, 0),
+    "C2": (74.0, 48.0, 0),
+    "R1": (74.0, 52.0, 0),
+    "C1": (90.0, 50.0, 0),
+    "F1": (90.0, 54.5, 0),
+    "D2": (90.0, 60.5, 0),
+    # Keypad, bottom left.
+    "J4": (20.0, 63.0, 90),
+    "J5": (45.0, 63.0, 90),
+}
+# Keypad resistors R20-R34 in a row between the Pico and the keypad header.
+for _index in range(15):
+    PLACEMENT[f"R{20 + _index}"] = (12.0 + _index * 3.2, 52.0, 90)
+
+# The USB-C socket's mouth sits flush with the bottom edge. Its footprint
+# origin is the body centre and the body runs 3.65 mm either side.
+USB_X = 80.0
+USB_BODY_HALF_DEPTH = 3.65
+
+MOUNTING_HOLES = {
+    "H1": (MOUNTING_INSET, MOUNTING_INSET),
+    "H2": (BOARD_WIDTH - MOUNTING_INSET, MOUNTING_INSET),
+    "H3": (MOUNTING_INSET, BOARD_HEIGHT - MOUNTING_INSET),
+    "H4": (BOARD_WIDTH - MOUNTING_INSET, BOARD_HEIGHT - MOUNTING_INSET),
+}
+
+SILKSCREEN = [
+    # (text, x, y, size)
+    ("MerlinCCU carrier", 50.0, 67.5, 1.2),
+    ("DISPLAY J1", 47.0, 13.0, 1.0),
+    ("DISPLAY J2", 20.0, 9.8, 1.0),
+    ("KEYPAD", 20.0, 59.0, 1.0),
+    ("KEYPAD SPARE", 45.0, 58.5, 1.0),
+    ("LAMPS", 88.0, 5.0, 1.0),
+    ("1-2 5V  2-3 15V", 91.0, 10.0, 0.8),
+    ("USB-C PD 27W+", 80.0, 59.5, 1.0),
+]
+
+
+def mm(value: float) -> int:
+    return pcbnew.FromMM(value)
+
+
+def point(x: float, y: float) -> pcbnew.VECTOR2I:
+    return pcbnew.VECTOR2I(mm(x), mm(y))
+
+
+def apply_rules(board: pcbnew.BOARD, clearance: float) -> None:
+    """Set the net classes and minimum sizes; SaveBoard stores them in carrier.kicad_pro.
+
+    Freerouting rounds to the micrometre and can land a hair inside the
+    clearance it was given, so routing uses ROUTING_CLEARANCE and the saved
+    board is checked against CLEARANCE.
+    """
+    settings = board.GetDesignSettings()
+    settings.m_TrackMinWidth = mm(MIN_TRACK_WIDTH)
+    net_settings = settings.m_NetSettings
+    for name, rules in NET_CLASSES.items():
+        if name == "Default":
+            netclass = net_settings.GetDefaultNetclass()
+        elif net_settings.HasNetclass(name):
+            netclass = net_settings.GetNetClassByName(name)
+        else:
+            netclass = pcbnew.NETCLASS(name)
+            netclass.thisown = False  # The board's net settings own it now.
+            net_settings.SetNetclass(name, netclass)
+        netclass.SetTrackWidth(mm(rules["track_width"]))
+        netclass.SetClearance(mm(clearance))
+        netclass.SetViaDiameter(mm(rules["via_diameter"]))
+        netclass.SetViaDrill(mm(rules["via_drill"]))
+    for net in POWER_NETS:
+        net_settings.SetNetclassPatternAssignment(SCHEMATIC_NET_PREFIX + net, "Power")
+    net_settings.RecomputeEffectiveNetclasses()
+    board.SynchronizeNetsAndNetClasses(True)
+
+
+def load_footprint(part: design.Part) -> pcbnew.FOOTPRINT:
+    lib, name = part.footprint.split(":")
+    footprint = pcbnew.FootprintLoad(str(FOOTPRINTS / f"{lib}.pretty"), name)
+    if footprint is None:
+        raise FileNotFoundError(part.footprint)
+    return footprint
+
+
+def courtyard_centre(footprint: pcbnew.FOOTPRINT) -> tuple[int, int]:
+    footprint.BuildCourtyardCaches()
+    outline = footprint.GetCourtyard(pcbnew.F_Cu)
+    box = outline.BBox() if not outline.IsEmpty() else footprint.GetBoundingBox(False)
+    return box.Centre().x, box.Centre().y
+
+
+def place(footprint: pcbnew.FOOTPRINT, x: float, y: float, rotation: float) -> None:
+    """Rotate the footprint, then move it so its courtyard centre lands on (x, y)."""
+    footprint.SetOrientationDegrees(rotation)
+    footprint.SetPosition(pcbnew.VECTOR2I(0, 0))
+    cx, cy = courtyard_centre(footprint)
+    footprint.SetPosition(pcbnew.VECTOR2I(mm(x) - cx, mm(y) - cy))
+
+
+def add_footprints(board: pcbnew.BOARD) -> None:
+    nets: dict[str, pcbnew.NETINFO_ITEM] = {}
+
+    def net(name: str) -> pcbnew.NETINFO_ITEM:
+        if name not in nets:
+            nets[name] = pcbnew.NETINFO_ITEM(board, name)
+            board.Add(nets[name])
+        return nets[name]
+
+    for part in design.PARTS:
+        if not part.footprint:
+            continue
+        footprint = load_footprint(part)
+        footprint.SetFPID(pcbnew.LIB_ID(*part.footprint.split(":")))
+        footprint.SetReference(part.ref)
+        footprint.SetValue(schematic_value(part))
+        footprint.SetPath(pcbnew.KIID_PATH(f"/{uid('symbol', part.ref)}"))
+        if part.dnp:
+            footprint.SetDNP(True)
+        symbol = flattened_symbol(part.lib_id)
+        for name, value in symbol_fields(part, symbol).items():
+            footprint.SetField(name, value)
+        pins = symbol_pins(symbol)
+        pad_nets = {number: SCHEMATIC_NET_PREFIX + name
+                    for number, name in resolve_pins(part, pins).items()}
+        for pin in pins:
+            if pin["name"] in part.no_connect or pin["number"] in part.no_connect:
+                # KiCad's netlist gives each no-connect pin a net of its own.
+                pad_nets[pin["number"]] = (
+                    f"unconnected-({part.ref}-{pin['name']}-Pad{pin['number']})")
+        for pad in footprint.Pads():
+            if pad.GetNumber() in pad_nets:
+                pad.SetNet(net(pad_nets[pad.GetNumber()]))
+        board.Add(footprint)
+
+        if part.ref in MOUNTING_HOLES:
+            footprint.SetPosition(point(*MOUNTING_HOLES[part.ref]))
+            footprint.Reference().SetVisible(False)
+        elif part.ref == "J1":
+            footprint.SetPosition(point(USB_X, BOARD_HEIGHT - USB_BODY_HALF_DEPTH))
+        elif part.ref in PLACEMENT:
+            place(footprint, *PLACEMENT[part.ref])
+        else:
+            raise KeyError(f"{part.ref} has no placement")
+
+
+def add_outline(board: pcbnew.BOARD) -> None:
+    corners = [(0, 0), (BOARD_WIDTH, 0), (BOARD_WIDTH, BOARD_HEIGHT), (0, BOARD_HEIGHT)]
+    for start, end in zip(corners, corners[1:] + corners[:1]):
+        line = pcbnew.PCB_SHAPE(board)
+        line.SetShape(pcbnew.SHAPE_T_SEGMENT)
+        line.SetLayer(pcbnew.Edge_Cuts)
+        line.SetWidth(mm(0.1))
+        line.SetStart(point(*start))
+        line.SetEnd(point(*end))
+        board.Add(line)
+
+
+def add_silkscreen(board: pcbnew.BOARD) -> None:
+    for text, x, y, size in SILKSCREEN:
+        item = pcbnew.PCB_TEXT(board)
+        item.SetText(text)
+        item.SetLayer(pcbnew.F_SilkS)
+        item.SetPosition(point(x, y))
+        item.SetTextSize(pcbnew.VECTOR2I(mm(size), mm(size)))
+        item.SetTextThickness(mm(size * 0.15))
+        board.Add(item)
+
+
+def add_ground_pours(board: pcbnew.BOARD) -> None:
+    ground = board.FindNet(SCHEMATIC_NET_PREFIX + "GND")
+    inset = EDGE_CLEARANCE
+    for layer in (pcbnew.F_Cu, pcbnew.B_Cu):
+        zone = pcbnew.ZONE(board)
+        zone.SetLayer(layer)
+        zone.SetNet(ground)
+        zone.SetMinThickness(mm(0.25))
+        zone.SetLocalClearance(mm(0.3))
+        zone.SetThermalReliefGap(mm(0.5))
+        zone.SetThermalReliefSpokeWidth(mm(0.5))
+        # Thermal spokes on through-hole pads so they solder; SMD pads join solid.
+        zone.SetPadConnection(pcbnew.ZONE_CONNECTION_THT_THERMAL)
+        outline = zone.Outline()
+        outline.NewOutline()
+        for x, y in ((inset, inset), (BOARD_WIDTH - inset, inset),
+                     (BOARD_WIDTH - inset, BOARD_HEIGHT - inset), (inset, BOARD_HEIGHT - inset)):
+            outline.Append(mm(x), mm(y))
+        board.Add(zone)
+    pcbnew.ZONE_FILLER(board).Fill(board.Zones())
+
+
+def widen_neckdowns(board: pcbnew.BOARD) -> None:
+    """Freerouting sometimes necks a track to 0.125 mm at a crowded pad.
+
+    That is under JLCPCB's 0.127 mm minimum, so widen such stubs to
+    MIN_TRACK_WIDTH; the DRC run afterwards confirms they still clear.
+    """
+    for track in board.GetTracks():
+        if track.GetClass() == "PCB_TRACK" and track.GetWidth() < mm(MIN_TRACK_WIDTH):
+            track.SetWidth(mm(MIN_TRACK_WIDTH))
+
+
+def find_java() -> str:
+    """Freerouting 2.6 needs Java 25; prefer an Adoptium 25 install over PATH."""
+    adoptium = Path(r"C:\Program Files\Eclipse Adoptium")
+    for home in sorted(adoptium.glob("jre-2[5-9]*")) + sorted(adoptium.glob("jdk-2[5-9]*")):
+        java = home / "bin" / "java.exe"
+        if java.exists():
+            return str(java)
+    found = shutil.which("java")
+    if not found:
+        raise FileNotFoundError("Java 25 or newer is needed to run Freerouting")
+    return found
+
+
+def route() -> None:
+    jars = sorted(TOOLS.glob("freerouting-*.jar"))
+    if not jars:
+        raise FileNotFoundError(f"put freerouting-<version>.jar in {TOOLS}")
+    SES_FILE.unlink(missing_ok=True)
+    subprocess.run([find_java(), "-jar", str(jars[-1]), "-de", str(DSN_FILE), "-do", str(SES_FILE),
+                    "-mp", str(ROUTING_PASSES), "--gui.enabled=false"], check=True)
+    if not SES_FILE.exists():
+        raise RuntimeError("Freerouting did not write a session file")
+
+
+def main() -> int:
+    board = pcbnew.BOARD()
+    add_footprints(board)
+    add_outline(board)
+    add_silkscreen(board)
+    if "--place-only" not in sys.argv:
+        apply_rules(board, ROUTING_CLEARANCE)
+        if not pcbnew.ExportSpecctraDSN(board, str(DSN_FILE)):
+            raise RuntimeError("DSN export failed")
+        if "--reuse-routes" not in sys.argv:
+            route()
+        if not pcbnew.ImportSpecctraSES(board, str(SES_FILE)):
+            raise RuntimeError("SES import failed")
+        widen_neckdowns(board)
+    apply_rules(board, CLEARANCE)
+    pcbnew.SaveBoard(str(BOARD_FILE), board)
+
+    # The zone filler needs a board loaded from disk (it crashes on one built
+    # in memory), so pour the ground planes on a reloaded copy.
+    board = pcbnew.LoadBoard(str(BOARD_FILE))
+    add_ground_pours(board)
+    pcbnew.SaveBoard(str(BOARD_FILE), board)
+    print(f"wrote {BOARD_FILE.name}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

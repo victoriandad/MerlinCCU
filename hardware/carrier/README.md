@@ -5,7 +5,10 @@ environment board plug into it; ribbons and a short lead go to the front
 panel's three connectors; one USB-C charger powers everything.
 
 [carrier-schematic.pdf](carrier-schematic.pdf) is the schematic to read. Open
-`carrier.kicad_pro` in KiCad 10 to explore it.
+`carrier.kicad_pro` in KiCad 10 to explore it and the board; in the PCB editor,
+View → 3D Viewer (Alt+3) shows the assembled board.
+
+![Carrier board, top](carrier-top.png)
 
 ## How the files fit together
 
@@ -13,9 +16,18 @@ panel's three connectors; one USB-C charger powers everything.
 | --- | --- |
 | `design.py` | Every part and every connection. **Edit this**, not the schematic. |
 | `generate_schematic.py` | Writes `carrier.kicad_sch` from `design.py`. |
+| `generate_board.py` | Places the parts, routes the board with Freerouting, pours ground: writes `carrier.kicad_pcb`. **Part positions live here.** |
 | `check_footprints.py` | Checks each part's symbol pins match its footprint pads. |
 | `sexpr.py` | Reads and writes KiCad's file format. |
-| `carrier.kicad_sch`, `carrier-schematic.pdf` | Generated; do not edit by hand. |
+| `carrier.kicad_dru` | One custom design rule (ground pin thermal spokes). |
+| `carrier.kicad_sch`, `carrier.kicad_pcb`, `carrier-schematic.pdf`, `carrier-top.png` | Generated; do not edit by hand. |
+
+Routing needs Java 25 or newer (`winget install EclipseAdoptium.Temurin.25.JRE`)
+and the Freerouting jar, which is not committed:
+
+```powershell
+gh release download v2.6.0 --repo freerouting/freerouting --pattern 'freerouting-2.6.0.jar' --dir ..\tools
+```
 
 After changing `design.py`:
 
@@ -26,7 +38,19 @@ $cli = 'C:\Program Files\KiCad\10.0\bin\kicad-cli.exe'
 & $py check_footprints.py
 & $cli sch erc --severity-all -o erc.rpt carrier.kicad_sch   # expect 0 violations
 & $cli sch export pdf -o carrier-schematic.pdf carrier.kicad_sch
+& $py generate_board.py            # about two minutes; --reuse-routes skips routing
+& $cli pcb drc --schematic-parity --severity-all -o drc.rpt carrier.kicad_pcb
+& $cli pcb render --side top --width 1600 --height 1200 --quality high --zoom 1.3 -o carrier-top.png carrier.kicad_pcb
 ```
+
+Expect DRC to report only two warnings: the USB-C footprint's own outline
+crosses the board edge, which is where the socket's mouth belongs. Close the
+project in KiCad before regenerating, or KiCad will offer to overwrite the new
+files with its open copy.
+
+Moving a part means editing `PLACEMENT` in `generate_board.py` and rerunning
+it; Freerouting then reroutes everything. Hand-editing the board in KiCad is
+fine too, but the next regeneration replaces it.
 
 Each pin ends in a net label rather than a drawn wire. Pins whose labels share
 a name are connected: `GND` here is the same wire as every other `GND`.
@@ -130,8 +154,21 @@ this end, so wire *n* reaches pin *n* at both ends.
 the supply and the two switched returns. These wait for #229 to say what the
 lamps need; fit the jumper only then.
 
+## The board
+
+Two layers, 100 × 70 mm, with an M3 hole in each corner, 4 mm in from each
+edge. The top edge faces the display, so its two connectors sit there; the
+keypad headers sit along the bottom, beside the USB-C socket, whose mouth is
+flush with the bottom edge. The Pico lies across the middle, its own USB
+socket to the right and its antenna to the left, where the copper is kept
+clear. Power nets are 0.6 mm wide, signals 0.25 mm; both layers are
+otherwise filled with ground.
+
+Tallest parts above the board: the Pico and sensor board stack on their
+sockets (about 25 mm), then the RECOM regulator U3 (about 10 mm).
+
 ## Still to do
 
-- Board layout (2-layer, about 100 × 70 mm, behind the keypad).
+- Confirm the board size and the connector positions against the panel.
 - Confirm the keypad lamp circuits (#229) before fitting JP1.
 - Check the stock of each part at JLCPCB when ordering.

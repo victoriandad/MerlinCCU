@@ -7,3 +7,10 @@ _autosave-*
 erc.rpt
 drc.rpt
 __pycache__/
+
+# Freerouting: the jar is downloaded (see carrier/README.md); its exchange files are regenerated
+tools/*.jar
+*.dsn
+*.ses
+route.log
+freerouting.json
