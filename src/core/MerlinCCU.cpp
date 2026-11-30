@@ -795,7 +795,6 @@ int main()
                         static_cast<uint64_t>(window_us),
                     UINT16_MAX)),
                 .last_rebuild_us = display::last_rebuild_us(),
-                .present_skipped_count = display::present_skipped_count(),
                 .nominal_frame_rate_hz = display::nominal_frame_rate_hz(),
                 .sample_sequence = ++display_timing_sample_sequence,
             };

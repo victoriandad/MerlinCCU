@@ -21,7 +21,8 @@ Working now:
 
 - Pico 2 W target using C++17 and the Pico SDK.
 - EL320-style monochrome display scanout through PIO and DMA.
-- Portrait 1-bit UI framebuffer with double buffering.
+- Portrait 1-bit UI framebuffer with double buffering, scanned out from a
+  single panel raster updated in place.
 - CPU-built scanout raster with frame-boundary buffer swaps.
 - Menu/state controller for Home, Calendar, Weather, Status, Settings, diagnostics, alerts, and shares.
 - Runtime configuration persisted in flash with CRC/version handling.

@@ -1030,11 +1030,6 @@ struct DisplayTimingStatus
     bool valid;
     uint16_t frame_rate_hz;
     uint32_t last_rebuild_us;
-    /// @brief `display::present_skipped_count()` at the same sample point.
-    /// Sampled here (issue #71) rather than read directly by
-    /// status_screens.cpp's Resources page, so that file stays free of
-    /// `display.h`'s `hardware/pio.h` dependency and is host-testable.
-    uint32_t present_skipped_count;
     /// @brief `display::nominal_frame_rate_hz()` at the same sample point.
     uint16_t nominal_frame_rate_hz;
     /// @brief Rises by one per sampling window, so the alert debounce counts

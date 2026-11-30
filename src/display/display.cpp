@@ -3,15 +3,14 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <cstring>
 
 #include "hardware/clocks.h"
 #include "hardware/dma.h"
 #include "pico/time.h"
 
 #include "el320_raster.pio.h"
-#include "framebuffer.h"
 #include "panel_config.h"
+#include "raster_builder.h"
 
 namespace display
 {
@@ -19,13 +18,6 @@ namespace display
 namespace
 {
 
-/// @brief Bit positions within one packed raster nibble.
-/// @details The nibble layout mirrors the PIO pin order so raster generation can name each
-/// signal explicitly instead of repeating anonymous shift literals through scanout code.
-constexpr uint8_t kBitVid = 1U << 0;
-constexpr uint8_t kBitVclk = 1U << 1;
-constexpr uint8_t kBitHs = 1U << 2;
-constexpr uint8_t kBitVs = 1U << 3;
 /// @brief PIO cycles spent on each packed raster step.
 /// @details `el320_raster.pio` is a single `out pins, 4` instruction, so the
 /// state machine emits one step per cycle. A bench reading of 297 Hz on a
@@ -33,26 +25,20 @@ constexpr uint8_t kBitVs = 1U << 3;
 constexpr uint32_t kPioCyclesPerRasterStep = 1U;
 using RasterBuffer = std::array<uint32_t, kRasterWords>;
 
-// The raster buffers stay in static storage because DMA needs a stable source
-// address for the lifetime of the scanout loop. Swapping pointers is cheaper
-// and safer than rebuilding in place while the panel is being refreshed.
-RasterBuffer g_raster_a = {};
-RasterBuffer g_raster_b = {};
-
-RasterBuffer* g_raster_front = &g_raster_a;
-RasterBuffer* g_raster_back = &g_raster_b;
-// Shared with the DMA control-channel IRQ (cleared there once adopted), so
-// this needs `volatile` for present() to see IRQ-side updates reliably.
-RasterBuffer* volatile g_raster_pending = nullptr;
+// The one raster DMA scans out, forever, from a fixed address. It used to be
+// double-buffered, but that cost a second 98 KiB (issue #213). present()
+// now rewrites only the VID bits in place, one whole word at a time, so the
+// sync timing DMA streams never changes and a frame can at worst show the
+// old screen above and the new one below for a single 3.4 ms scan.
+RasterBuffer g_raster = {};
+bool g_raster_timing_built = false;
 
 // The control DMA channel rewrites the data channel's read pointer from this
-// indirection slot once per frame. That lets the ISR switch buffers by updating
-// one pointer instead of touching DMA registers directly mid-transfer.
-const void* g_dma_read_addr = g_raster_a.data();
+// slot once per frame, which is what makes the one-shot frame transfer loop.
+const void* g_dma_read_addr = g_raster.data();
 
 int g_dma_chan_data = -1;
 int g_dma_chan_ctrl = -1;
-bool g_dma_running = false;
 PIO g_active_pio = pio0;
 uint g_active_sm = 0;
 float g_configured_clkdiv = kPanel.clkdiv;
@@ -62,147 +48,27 @@ float g_configured_clkdiv = kPanel.clkdiv;
 // locking; at worst a reader sees a value that is one increment stale.
 volatile uint32_t g_frame_count = 0;
 volatile uint32_t g_last_rebuild_us = 0;
-volatile uint32_t g_present_skipped_count = 0;
 
-/// @brief DMA interrupt handler used to switch scanout buffers safely.
-/// @details The data DMA channel streams one whole frame into the PIO TX FIFO.
-/// A second control DMA channel then reloads the data channel's read address so
-/// the same frame repeats forever. This interrupt fires at that frame boundary.
-/// Buffer swaps happen here so the UI can render whenever it wants without
-/// risking a torn frame half way down the panel.
+/// @brief Counts frames at the DMA frame boundary.
+/// @details The data channel streams one whole frame into the PIO TX FIFO,
+/// then the control channel reloads its read address and raises this IRQ.
 void dma_ctrl_irq_handler()
 {
     const uint32_t kMask = 1U << g_dma_chan_ctrl;
     dma_hw->ints0 = kMask;
     ++g_frame_count;
-
-    if (g_raster_pending != nullptr)
-    {
-        RasterBuffer* previous_front = g_raster_front;
-        g_raster_front = g_raster_pending;
-        g_raster_back = previous_front;
-        g_raster_pending = nullptr;
-        g_dma_read_addr = g_raster_front->data();
-    }
 }
 
-/// @brief Appends one 4-bit output state to a packed raster buffer.
-/// @details Each nibble contains one simultaneous state for VID, VCLK, HS and
-/// VS. Eight nibbles are packed into one 32-bit word.
-void emit_step(uint32_t* buf, int& step_index, uint8_t nibble)
+/// @brief Fills in the raster's fixed sync and blanking bits once.
+/// @details `present()` can run before `init()` (the boot splash), so either
+/// may be first; both call this.
+void ensure_raster_timing()
 {
-    const int kWordIndex = step_index / 8;
-    const int kNibbleIndex = step_index % 8;
-    buf[kWordIndex] |= static_cast<uint32_t>(nibble & 0x0F) << (kNibbleIndex * 4);
-    ++step_index;
-}
-
-/// @brief Emits one pixel time into the raster buffer.
-/// @details Each pixel is represented by two steps: clock low, then clock high.
-void emit_pixel(uint32_t* buf, int& step_index, bool vid, bool hs, bool vs)
-{
-    uint8_t base = 0;
-    if (vid)
+    if (!g_raster_timing_built)
     {
-        base |= kBitVid;
+        raster::build_timing(g_raster.data());
+        g_raster_timing_built = true;
     }
-    if (hs)
-    {
-        base |= kBitHs;
-    }
-    if (vs)
-    {
-        base |= kBitVs;
-    }
-
-    emit_step(buf, step_index, base);
-    emit_step(buf, step_index, base | kBitVclk);
-}
-
-/// @brief Builds one blank native scan line including sync and blanking.
-/// @details The panel expects valid HS timing even during blank regions, so the
-/// blank line builder still emits the full horizontal structure rather than a
-/// shorter "all off" placeholder.
-void build_blank_line(uint32_t* line_buf, bool vs_high)
-{
-    std::memset(line_buf, 0, kWordsPerLine * sizeof(uint32_t));
-    int step = 0;
-
-    for (int i = 0; i < kPanel.h_pre_blank; ++i)
-    {
-        emit_pixel(line_buf, step, false, true, vs_high);
-    }
-    for (int i = 0; i < kFbWidth; ++i)
-    {
-        emit_pixel(line_buf, step, false, true, vs_high);
-    }
-    for (int i = 0; i < kPanel.h_post_blank; ++i)
-    {
-        emit_pixel(line_buf, step, false, false, vs_high);
-    }
-}
-
-/// @brief Builds one active native scan line from the UI framebuffer.
-/// @details This is where portrait UI coordinates are mapped back into the
-/// panel's native electrical scan order and row offset. The slightly odd
-/// coordinate transform exists because the framebuffer is stored in the human-
-/// friendly UI orientation, while the panel is scanned in its own native order.
-void build_fb_line(uint32_t* line_buf, const uint8_t* fb, int y, bool vs_high)
-{
-    std::memset(line_buf, 0, kWordsPerLine * sizeof(uint32_t));
-    int step = 0;
-    const int kMaxUiSourceY = kFbHeight - 1 + kPanel.native_row_offset;
-    const int kUiX = std::clamp(kMaxUiSourceY - y, 0, kUiWidth - 1);
-
-    for (int i = 0; i < kPanel.h_pre_blank; ++i)
-    {
-        emit_pixel(line_buf, step, false, true, vs_high);
-    }
-
-    for (int x = 0; x < kFbWidth; ++x)
-    {
-        const bool kVidOn =
-            (x < kUiHeight) && (y <= kMaxUiSourceY) ? framebuffer::get_pixel(fb, kUiX, x) : false;
-        emit_pixel(line_buf, step, kVidOn, true, vs_high);
-    }
-
-    for (int i = 0; i < kPanel.h_post_blank; ++i)
-    {
-        emit_pixel(line_buf, step, false, false, vs_high);
-    }
-}
-
-/// @brief Rebuilds a complete raster buffer from a UI framebuffer.
-/// @details The raster is regenerated as a packed electrical frame up front so
-/// the realtime scanout path can stay simple and deterministic once DMA starts.
-void rebuild_raster_from_fb(const uint8_t* fb, uint32_t* raster)
-{
-    int line = 0;
-
-    for (int i = 0; i < kPanel.v_sync_pulse; ++i, ++line)
-    {
-        build_blank_line(&raster[line * kWordsPerLine], true);
-    }
-    for (int i = 0; i < kPanel.v_pre_blank; ++i, ++line)
-    {
-        build_blank_line(&raster[line * kWordsPerLine], false);
-    }
-    for (int y = 0; y < kFbHeight; ++y, ++line)
-    {
-        build_fb_line(&raster[line * kWordsPerLine], fb, y, false);
-    }
-    for (int i = 0; i < kPanel.v_post_blank; ++i, ++line)
-    {
-        build_blank_line(&raster[line * kWordsPerLine], false);
-    }
-}
-
-/// @brief Swaps the front and back raster pointers.
-void raster_swap()
-{
-    RasterBuffer* tmp = g_raster_front;
-    g_raster_front = g_raster_back;
-    g_raster_back = tmp;
 }
 
 /// @brief Configures the PIO state machine that outputs the prepared raster.
@@ -253,8 +119,8 @@ void start_dma(PIO pio, uint sm)
     channel_config_set_dreq(&c_data, pio_get_dreq(pio, sm, true));
     channel_config_set_chain_to(&c_data, g_dma_chan_ctrl);
 
-    dma_channel_configure(g_dma_chan_data, &c_data, &pio->txf[sm], g_raster_front->data(),
-                          kRasterWords, false);
+    dma_channel_configure(g_dma_chan_data, &c_data, &pio->txf[sm], g_raster.data(), kRasterWords,
+                          false);
 
     // The control channel performs a one-word transfer into the data channel's
     // read-address register. That is what turns the one-shot frame transfer
@@ -272,9 +138,7 @@ void start_dma(PIO pio, uint sm)
     dma_channel_configure(g_dma_chan_ctrl, &c_ctrl, &dma_hw->ch[g_dma_chan_data].read_addr,
                           reinterpret_cast<const volatile void*>(dma_read_addr_slot), 1, false);
 
-    // The control channel fires an interrupt at the frame boundary. That is the
-    // safe point to adopt any newly prepared raster because the next frame has
-    // not started streaming yet.
+    // The control channel's IRQ marks each frame boundary for frame_count().
     dma_channel_set_irq0_enabled(g_dma_chan_ctrl, true);
     irq_set_exclusive_handler(DMA_IRQ_0, dma_ctrl_irq_handler);
     irq_set_enabled(DMA_IRQ_0, true);
@@ -284,7 +148,6 @@ void start_dma(PIO pio, uint sm)
     // back to the data channel for the next frame.
     const uint32_t kDataChannelMask = 1UL << static_cast<uint32_t>(g_dma_chan_data);
     dma_start_channel_mask(kDataChannelMask);
-    g_dma_running = true;
 }
 
 } // namespace
@@ -292,6 +155,7 @@ void start_dma(PIO pio, uint sm)
 /// @brief Initializes the display scanout path and starts continuous refresh.
 void init(PIO pio, uint sm, uint offset, uint pin_base)
 {
+    ensure_raster_timing();
     el320_raster_program_init(pio, sm, offset, pin_base);
     start_dma(pio, sm);
 }
@@ -303,39 +167,15 @@ void set_clkdiv(float clkdiv)
     pio_sm_set_clkdiv(g_active_pio, g_active_sm, g_configured_clkdiv);
 }
 
-/// @brief Converts the supplied UI framebuffer into the inactive raster buffer.
-/// @details If DMA is already running, the new raster is queued for adoption at
-/// the next frame boundary. During early startup, before DMA begins, the raster
-/// swap happens immediately. Deferring the pointer flip until the IRQ boundary
-/// is what keeps scanout atomic from the panel's point of view.
-///
-/// If a previously queued raster has not yet been adopted, this call is
-/// skipped entirely rather than rebuilding into `g_raster_back` again: that
-/// buffer is still awaiting adoption, and rebuilding it while the IRQ may be
-/// mid-swap can hand DMA a torn, half-written buffer to stream to the panel.
-/// This was never reachable before anything called `present()` faster than
-/// the panel could adopt frames; the temporal-dither test page's continuous
-/// redraw was the first caller to do that, and hit it.
+/// @brief Writes the supplied UI framebuffer's pixels into the live raster.
 void present(const uint8_t* ui_fb)
 {
-    if (g_dma_running && g_raster_pending != nullptr)
-    {
-        ++g_present_skipped_count;
-        return;
-    }
+    ensure_raster_timing();
 
     const absolute_time_t kRebuildStart = get_absolute_time();
-    rebuild_raster_from_fb(ui_fb, g_raster_back->data());
+    raster::write_video(ui_fb, g_raster.data());
     g_last_rebuild_us =
         static_cast<uint32_t>(absolute_time_diff_us(kRebuildStart, get_absolute_time()));
-
-    if (!g_dma_running)
-    {
-        raster_swap();
-        return;
-    }
-
-    g_raster_pending = g_raster_back;
 }
 
 /// @brief Returns the number of physical frame-boundary interrupts observed.
@@ -348,16 +188,6 @@ uint32_t frame_count()
 uint32_t last_rebuild_us()
 {
     return g_last_rebuild_us;
-}
-
-/// @brief Returns how many `present()` calls were skipped because a
-/// previously queued raster had not yet been adopted.
-/// @details A high count relative to `frame_count()` means callers are
-/// presenting faster than the panel can adopt frames — a direct, measured
-/// signal of real achievable frame rate, distinct from `frame_count()` alone.
-uint32_t present_skipped_count()
-{
-    return g_present_skipped_count;
 }
 
 /// @brief Returns the frame rate the current clocks and raster size should give.
