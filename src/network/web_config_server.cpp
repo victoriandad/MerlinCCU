@@ -18,6 +18,8 @@
 #include "console_controller.h"
 #include "date_time_math.h"
 #include "debug_logging.h"
+#include "environment_calibration.h"
+#include "environment_sensor_manager.h"
 #include "firmware_version.h"
 #include "framebuffer.h"
 #include "geo_coordinates.h"
@@ -1261,6 +1263,55 @@ void build_config_page(const char* message)
         "using Open-Meteo for names and postcodes.io for UK postcodes.</p></section>",
         weather_coordinates);
 
+    // Room sensor calibration (#157); see docs/environment-sensor-calibration.md.
+    // The user enters what a trusted thermometer reads and the unit works out
+    // its own offset on save; the height is looked up from the Location by
+    // the browser, like the place search above.
+    char offset_text[12] = {};
+    environment_calibration::format_temperature_offset(
+        cfg.environment_temperature_offset_deci_celsius, offset_text, sizeof(offset_text));
+    const environment_sensor_manager::EnvironmentSensorStatus& sensor =
+        environment_sensor_manager::status();
+    char sensor_now_text[64] = {};
+    if (sensor.enabled && sensor.bme_reading_valid)
+    {
+        const int32_t centi = sensor.bme_raw_temperature_centi_celsius;
+        const int32_t magnitude = centi < 0 ? -centi : centi;
+        std::snprintf(sensor_now_text, sizeof(sensor_now_text),
+                      "The sensor reads %s%ld.%02ld&#176;C now.", centi < 0 ? "-" : "",
+                      static_cast<long>(magnitude / 100), static_cast<long>(magnitude % 100));
+    }
+    else
+    {
+        std::snprintf(sensor_now_text, sizeof(sensor_now_text),
+                      "The sensor has no reading yet.");
+    }
+    char location_lat[16] = {};
+    char location_lon[16] = {};
+    if (const auto point = geo_coordinates::parse(cfg.weather_coordinates.data()))
+    {
+        std::snprintf(location_lat, sizeof(location_lat), "%.5f", point->latitude);
+        std::snprintf(location_lon, sizeof(location_lon), "%.5f", point->longitude);
+    }
+    (void)append(
+        cursor, remaining,
+        "<section class=\"card\"><h2>Room Sensor</h2><div class=\"row\"><div><label>Thermometer "
+        "reads (&#176;C)</label><input name=\"env_reference\" inputmode=\"decimal\" "
+        "maxlength=\"6\" placeholder=\"e.g. 19.5\"></div><div><label>Temperature offset "
+        "(&#176;C)</label><input name=\"env_temp_offset\" inputmode=\"decimal\" maxlength=\"6\" "
+        "value=\"%s\"></div></div><p class=\"hint\">Put a thermometer you trust beside the "
+        "unit, let both settle for an hour, then enter what the thermometer reads: the unit "
+        "works out its own offset when you save. %s Humidity is corrected with it.</p>"
+        "<label>Height above sea level (m)</label><div class=\"row\"><input id=\"env_height\" "
+        "name=\"env_height\" type=\"number\" min=\"%d\" max=\"%d\" inputmode=\"numeric\" "
+        "value=\"%d\" data-lat=\"%s\" data-lon=\"%s\"><button type=\"button\" "
+        "id=\"env_height_find\">Find from location</button></div><p class=\"hint\" "
+        "id=\"env_height_note\">Turns pressure into the sea-level figure forecasts use; 0 "
+        "leaves it as measured. Picking a place above fills it in.</p></section>",
+        offset_text, sensor_now_text, static_cast<int>(environment_calibration::kMinHeightMetres),
+        static_cast<int>(environment_calibration::kMaxHeightMetres),
+        static_cast<int>(cfg.environment_height_m), location_lat, location_lon);
+
     (void)append(cursor, remaining,
                  "<section class=\"card\"><h2>Display & Time</h2><label>Time zone</label><select "
                  "name=\"time_zone\">");
@@ -1346,7 +1397,9 @@ void build_config_page(const char* message)
         "list.forEach(function(p){var b=document.createElement('button');b.type='button';"
         "b.className='ghost';b.textContent=p.label;b.onclick=function(){"
         "geoCoords.value=dm(p.lat,'N','S',2)+' '+dm(p.lon,'E','W',3);"
-        "geoResults.textContent='Using '+p.label+'. Save to keep it.'};"
+        "geoResults.textContent='Using '+p.label+'. Save to keep it.';"
+        "hgt.setAttribute('data-lat',p.lat);hgt.setAttribute('data-lon',p.lon);"
+        "findHeight(p.lat,p.lon)};"
         "geoResults.appendChild(b)})}"
         // Open-Meteo only knows place names, so a UK postcode or postcode
         // district goes to postcodes.io instead.
@@ -1367,6 +1420,18 @@ void build_config_page(const char* message)
         "geoResults.textContent='Place search failed: this browser needs internet access.'})}"
         "if(geoQ){byId('geo_find').onclick=findPlace;geoQ.onkeydown=function(e){"
         "if(e.key==='Enter'){e.preventDefault();findPlace()}}}"
+        // Room sensor height (#157): Open-Meteo's elevation model, looked up
+        // by the browser for the Location, so the unit needs no internet.
+        "var hgt=byId('env_height'),hgtNote=byId('env_height_note');"
+        "function findHeight(lat,lon){if(!hgt){return;}hgtNote.textContent='Looking up height...';"
+        "getJson('https://api.open-meteo.com/v1/elevation?latitude='+lat+'&longitude='+lon)"
+        ".then(function(j){var e=(j.elevation||[])[0];if(e==null){throw 0}"
+        "hgt.value=Math.round(e);hgtNote.textContent='About '+Math.round(e)+"
+        "' m above sea level there. Save to keep it.'}).catch(function(){"
+        "hgtNote.textContent='Height lookup failed: this browser needs internet access.'})}"
+        "if(hgt){byId('env_height_find').onclick=function(){var lat=hgt.getAttribute('data-lat');"
+        "if(!lat){hgtNote.textContent='Set the Location above first.';return;}"
+        "findHeight(lat,hgt.getAttribute('data-lon'))}}"
         "var preview=document.querySelector('nav.tools a[href=\"/preview\"]');"
         "if(preview){preview.addEventListener('click',function(event){"
         "if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey){return;}"
@@ -3213,6 +3278,51 @@ const char* handle_config_post(const char* body)
         }
     }
 
+    // A thermometer reading, when given, sets the offset from the sensor's
+    // current reading and wins over a typed offset.
+    if (get_form_value(body, "env_reference", value, sizeof(value)) && value[0] != '\0')
+    {
+        int16_t reference = 0;
+        if (!environment_calibration::parse_reference_temperature(value, &reference))
+        {
+            std::printf("Web config save rejected: invalid thermometer reading '%s'\n", value);
+            return "Configuration not saved: thermometer reading must be -30.0 to 50.0 degrees, "
+                   "with at most one decimal place.";
+        }
+        const environment_sensor_manager::EnvironmentSensorStatus& sensor =
+            environment_sensor_manager::status();
+        if (!sensor.enabled || !sensor.bme_reading_valid)
+        {
+            return "Configuration not saved: the sensor has no reading to compare the "
+                   "thermometer with yet.";
+        }
+        const std::optional<int16_t> offset = environment_calibration::offset_from_reference(
+            reference, sensor.bme_raw_temperature_centi_celsius);
+        if (!offset)
+        {
+            return "Configuration not saved: the thermometer and sensor differ by more than "
+                   "10 degrees; check the reading.";
+        }
+        cfg.environment_temperature_offset_deci_celsius = *offset;
+    }
+    else if (get_form_value(body, "env_temp_offset", value, sizeof(value)))
+    {
+        if (!environment_calibration::parse_temperature_offset(
+                value, &cfg.environment_temperature_offset_deci_celsius))
+        {
+            std::printf("Web config save rejected: invalid temperature offset '%s'\n", value);
+            return "Configuration not saved: temperature offset must be -10.0 to 10.0 degrees, "
+                   "with at most one decimal place.";
+        }
+    }
+    if (get_form_value(body, "env_height", value, sizeof(value)))
+    {
+        if (!environment_calibration::parse_height(value, &cfg.environment_height_m))
+        {
+            std::printf("Web config save rejected: invalid height '%s'\n", value);
+            return "Configuration not saved: height must be -100 to 3000 metres.";
+        }
+    }
     if (get_form_value(body, "time_zone", value, sizeof(value)))
     {
         cfg.time_zone = parse_time_zone(value, cfg.time_zone);

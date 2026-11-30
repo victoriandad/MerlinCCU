@@ -7,6 +7,7 @@
 
 #include "config_manager.h"
 #include "console_model.h"
+#include "environment_calibration.h"
 #include "framebuffer.h"
 #include "home_assistant_manager.h"
 #include "local_conditions.h"
@@ -529,16 +530,37 @@ void draw_status_sensors_page(uint8_t* fb, const ConsoleState& console_state, ui
     char sensor_addresses_text[24] = {};
     build_environment_address_text(console_state.environment_sensor_status, sensor_addresses_text,
                                    sizeof(sensor_addresses_text));
+    // The sensor's own readings: this page diagnoses the hardware, and the
+    // raw values are what a calibration is worked out from (#157).
+    const environment_sensor_manager::EnvironmentSensorStatus& sensor =
+        console_state.environment_sensor_status;
     char sensor_temperature_text[16] = {};
-    local_conditions::format_temperature(console_state.environment_sensor_status,
-                                                sensor_temperature_text,
-                                                sizeof(sensor_temperature_text));
+    local_conditions::format_raw_temperature(sensor, sensor_temperature_text,
+                                             sizeof(sensor_temperature_text));
     char sensor_humidity_text[16] = {};
-    local_conditions::format_humidity(console_state.environment_sensor_status,
-                                             sensor_humidity_text, sizeof(sensor_humidity_text));
+    local_conditions::format_raw_humidity(sensor, sensor_humidity_text,
+                                          sizeof(sensor_humidity_text));
     char sensor_pressure_text[16] = {};
-    local_conditions::format_pressure(console_state.environment_sensor_status,
-                                             sensor_pressure_text, sizeof(sensor_pressure_text));
+    local_conditions::format_raw_pressure(sensor, sensor_pressure_text,
+                                          sizeof(sensor_pressure_text));
+    char offset_value_text[12] = {};
+    environment_calibration::format_temperature_offset(sensor.temperature_offset_deci_celsius,
+                                                       offset_value_text,
+                                                       sizeof(offset_value_text));
+    char sensor_offset_text[16] = {};
+    std::snprintf(sensor_offset_text, sizeof(sensor_offset_text), "%sC", offset_value_text);
+    char sensor_voc_text[16] = {};
+    local_conditions::format_voc_index(sensor, sensor_voc_text, sizeof(sensor_voc_text));
+    char sensor_height_text[16] = {};
+    if (sensor.height_m == 0)
+    {
+        std::snprintf(sensor_height_text, sizeof(sensor_height_text), "Not set");
+    }
+    else
+    {
+        std::snprintf(sensor_height_text, sizeof(sensor_height_text), "%dm",
+                      static_cast<int>(sensor.height_m));
+    }
     char sensor_scan_text[16] = {};
     if (console_state.environment_sensor_status.enabled &&
         console_state.environment_sensor_status.last_scan_ms > 0U)
@@ -572,6 +594,9 @@ void draw_status_sensors_page(uint8_t* fb, const ConsoleState& console_state, ui
         {"ENV TEMP", sensor_temperature_text},
         {"ENV HUM", sensor_humidity_text},
         {"ENV PRESS", sensor_pressure_text},
+        {"ENV VOC", sensor_voc_text},
+        {"ENV OFFSET", sensor_offset_text},
+        {"ENV HEIGHT", sensor_height_text},
         {"ENV ADDR", sensor_addresses_text},
         {"ENV SCAN", sensor_scan_text},
         {"ENV ERR", sensor_error_text},

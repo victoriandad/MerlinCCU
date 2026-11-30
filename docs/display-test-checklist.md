@@ -101,10 +101,18 @@ one raster that `present()` rewrites in place (#213).
   pointing to Status > Sensors, all four reading keys are blank, and the
   `ENV SENSOR` alert is raised.
 - Before the first reading, the page shows `WAITING FOR SENSOR`.
-- With the board, `TEMP`, `HUMIDITY`, `AIR PRESSURE` and `VOC CHANGE` show the
-  same values as Status > Sensors and the graph's current value, and the
-  footer reads `Sensor board - LIVE`; unplugging the board turns it to `STALE`
-  after about 40 seconds.
+- `AIR QUALITY` reads `Learning` for about the first hour after a start, then
+  `Fresh`, `Normal`, `Stale` or `Poor` from the VOC Index (`ENV VOC` on
+  Status > Sensors: up to 79, 150, 250, above). Its graph runs 0-500.
+- With the board, `TEMP`, `HUMIDITY`, `AIR PRESSURE` and `AIR QUALITY` show the
+  same values as the graph's current value, and the footer reads
+  `Sensor board - LIVE`; unplugging the board turns it to `STALE` after about
+  40 seconds.
+- With no calibration saved, the values match Status > Sensors. With an
+  offset and height set (`docs/environment-sensor-calibration.md`), `TEMP` is
+  `ENV TEMP` plus `ENV OFFSET`, `HUMIDITY` rises for a negative offset, and
+  `AIR PRESSURE` is above `ENV PRESS` by about 12 hPa per 100 m of
+  `ENV HEIGHT`. A new offset shows within a few seconds, without a restart.
 - A graph with fewer than two history points shows `NO HISTORY YET` and the
   current reading. The graph page has only `HOME`; BACK STEP returns to Local
   Conditions.

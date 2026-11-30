@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdio>
 
+#include "environment_calibration.h"
 #include "text_utils.h"
 
 namespace config_persistence
@@ -222,6 +223,38 @@ RuntimeConfig migrate_legacy_settings_v7(const LegacyRuntimeConfigV7& legacy)
     migrated.web_pin_set = legacy.web_pin_set;
     migrated.web_pin_salt = legacy.web_pin_salt;
     migrated.web_pin_hash = legacy.web_pin_hash;
+    return migrated;
+}
+
+// v10 is today's layout without the trailing sensor calibration; its fields
+// must sit where version 10 firmware wrote them.
+static_assert(offsetof(LegacyRuntimeConfigV10, home_assistant_cert_sha256) ==
+                  offsetof(RuntimeConfig, home_assistant_cert_sha256),
+              "LegacyRuntimeConfigV10 must mirror the version 10 layout");
+
+bool validate_legacy_slot_v10(const LegacyConfigSlotV10& slot)
+{
+    if (slot.magic != kConfigMagic || slot.version != kLegacyConfigVersionV10 ||
+        slot.payload_size != sizeof(LegacyRuntimeConfigV10))
+    {
+        return false;
+    }
+
+    const uint32_t expected =
+        crc32(reinterpret_cast<const uint8_t*>(&slot.settings), sizeof(LegacyRuntimeConfigV10));
+    return slot.crc32 == expected;
+}
+
+RuntimeConfig migrate_legacy_settings_v10(const LegacyRuntimeConfigV10& legacy)
+{
+    RuntimeConfig migrated = migrate_shared_fields(legacy);
+    migrated.web_pin_set = legacy.web_pin_set;
+    migrated.web_pin_salt = legacy.web_pin_salt;
+    migrated.web_pin_hash = legacy.web_pin_hash;
+    migrated.ha_key_mask = legacy.ha_key_mask;
+    migrated.font_choices = legacy.font_choices;
+    migrated.home_assistant_cert_pinned = legacy.home_assistant_cert_pinned;
+    migrated.home_assistant_cert_sha256 = legacy.home_assistant_cert_sha256;
     return migrated;
 }
 
@@ -561,6 +594,13 @@ void sanitize_settings_in_place(RuntimeConfig& sanitized)
             choice = 0U;
         }
     }
+    sanitized.environment_temperature_offset_deci_celsius =
+        std::clamp(sanitized.environment_temperature_offset_deci_celsius,
+                   environment_calibration::kMinTemperatureOffsetDeciCelsius,
+                   environment_calibration::kMaxTemperatureOffsetDeciCelsius);
+    sanitized.environment_height_m =
+        std::clamp(sanitized.environment_height_m, environment_calibration::kMinHeightMetres,
+                   environment_calibration::kMaxHeightMetres);
     if (should_auto_enable_home_assistant(sanitized))
     {
         sanitized.home_assistant_enabled = true;

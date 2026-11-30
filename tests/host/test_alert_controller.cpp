@@ -40,6 +40,27 @@ void sample(ConsoleState& state, int times)
 
 } // namespace
 
+HOST_TEST(ventilate_is_raised_after_ten_minutes_of_poor_air_and_clears_after)
+{
+    ConsoleState state = make_healthy_state();
+    auto& sensor = state.environment_sensor_status;
+    sensor.enabled = true;
+    sensor.health = environment_sensor_manager::EnvironmentSensorHealth::BoardDetected;
+    sensor.air_quality_raw_valid = true;
+    sensor.voc_index_valid = true;
+    sensor.voc_index = 251U;
+
+    sample(state, 599);
+    EXPECT_EQ(state.alert_count, 0U);
+    sample(state, 1);
+    EXPECT_EQ(state.alert_count, 1U);
+    EXPECT_EQ(state.active_alerts[0].code, static_cast<uint8_t>(AlertCode::AirQualityPoor));
+
+    sensor.voc_index = 250U;
+    sample(state, 1);
+    EXPECT_EQ(state.alert_count, 0U);
+}
+
 HOST_TEST(sync_reports_no_alerts_for_a_fully_healthy_state)
 {
     ConsoleState state = make_healthy_state();

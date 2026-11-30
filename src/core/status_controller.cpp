@@ -36,6 +36,11 @@ bool environment_sensor_status_matches(
         lhs.bme_temperature_centi_celsius !=            rhs.bme_temperature_centi_celsius ||
         lhs.bme_pressure_pa !=                          rhs.bme_pressure_pa ||
         lhs.bme_humidity_milli_percent !=               rhs.bme_humidity_milli_percent ||
+        lhs.bme_raw_temperature_centi_celsius !=        rhs.bme_raw_temperature_centi_celsius ||
+        lhs.bme_raw_pressure_pa !=                      rhs.bme_raw_pressure_pa ||
+        lhs.bme_raw_humidity_milli_percent !=           rhs.bme_raw_humidity_milli_percent ||
+        lhs.temperature_offset_deci_celsius !=          rhs.temperature_offset_deci_celsius ||
+        lhs.height_m !=                                 rhs.height_m ||
         lhs.bme_last_read_ms !=                         rhs.bme_last_read_ms ||
         lhs.bme_read_error !=                           rhs.bme_read_error ||
         lhs.bme_history_count !=                        rhs.bme_history_count ||
@@ -44,13 +49,12 @@ bool environment_sensor_status_matches(
         lhs.bme_humidity_history_centi_percent !=       rhs.bme_humidity_history_centi_percent ||
         lhs.air_quality_raw_valid !=                    rhs.air_quality_raw_valid ||
         lhs.air_quality_raw_signal !=                   rhs.air_quality_raw_signal ||
-        lhs.air_quality_baseline_raw_signal !=          rhs.air_quality_baseline_raw_signal ||
-        lhs.air_quality_score_valid !=                  rhs.air_quality_score_valid ||
-        lhs.air_quality_score !=                        rhs.air_quality_score ||
+        lhs.voc_index_valid !=                          rhs.voc_index_valid ||
+        lhs.voc_index !=                                rhs.voc_index ||
         lhs.air_quality_last_read_ms !=                 rhs.air_quality_last_read_ms ||
         lhs.air_quality_read_error !=                   rhs.air_quality_read_error ||
         lhs.air_quality_history_count !=                rhs.air_quality_history_count ||
-        lhs.air_quality_history_score !=                rhs.air_quality_history_score)
+        lhs.voc_index_history !=                        rhs.voc_index_history)
     {
         return false;
     }

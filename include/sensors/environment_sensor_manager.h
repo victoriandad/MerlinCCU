@@ -34,9 +34,6 @@ inline constexpr uint32_t kLocalConditionSampleIntervalMs = 10000U;
 /// page that shows their freshness uses the same threshold (STATE-4).
 inline constexpr uint32_t kLocalConditionStaleAfterMs = 4U * kLocalConditionSampleIntervalMs;
 
-/// @brief Returns the operator-facing VOC-change label for a local 0-100 score.
-const char* air_quality_band_text(uint8_t score);
-
 /// @brief High-level board identity detected by this manager.
 enum class EnvironmentSensorBoard : uint8_t
 {
@@ -95,12 +92,22 @@ struct EnvironmentSensorStatus
     int bme_last_error;
     /// @brief True when BME280 fixed-point readings below contain a successful sample.
     bool bme_reading_valid;
-    /// @brief Temperature in hundredths of a degree Celsius.
+    /// @brief Room temperature in hundredths of a degree Celsius: the sensor's
+    /// reading with the unit's calibration applied (#157).
     int32_t bme_temperature_centi_celsius;
-    /// @brief Pressure in pascals.
+    /// @brief Pressure in pascals, reduced to sea level when the unit's
+    /// height is set.
     uint32_t bme_pressure_pa;
-    /// @brief Relative humidity in thousandths of a percent.
+    /// @brief Room relative humidity in thousandths of a percent.
     uint32_t bme_humidity_milli_percent;
+    /// @brief The sensor's own readings before calibration, for Status
+    /// Sensors and the SGP40's compensation (it sits in the sensor's air).
+    int32_t bme_raw_temperature_centi_celsius;
+    uint32_t bme_raw_pressure_pa;
+    uint32_t bme_raw_humidity_milli_percent;
+    /// @brief The calibration applied above, as saved in the settings.
+    int16_t temperature_offset_deci_celsius;
+    int16_t height_m;
     /// @brief System uptime timestamp for the last successful BME280 sample.
     uint32_t bme_last_read_ms;
     /// @brief Pico SDK style status code for the latest BME280 read attempt.
@@ -117,20 +124,20 @@ struct EnvironmentSensorStatus
     bool air_quality_raw_valid;
     /// @brief Latest compensated SGP40 SRAW_VOC value.
     uint16_t air_quality_raw_signal;
-    /// @brief Highest raw SGP40 signal seen locally, used as the clean-air baseline.
-    uint16_t air_quality_baseline_raw_signal;
-    /// @brief True when the local air-quality score below is valid.
-    bool air_quality_score_valid;
-    /// @brief Local air-quality score where 100 is best and 0 is worst.
-    uint8_t air_quality_score;
+    /// @brief True when `voc_index` below holds an index, i.e. the raw
+    /// signal is valid and Sensirion's algorithm is past its start-up blackout.
+    bool voc_index_valid;
+    /// @brief Sensirion VOC Index, 1-500: 100 is this room's average over
+    /// about the last day, above means more VOCs than usual (#157).
+    uint16_t voc_index;
     /// @brief System uptime timestamp for the last successful SGP40 sample.
     uint32_t air_quality_last_read_ms;
     /// @brief Pico SDK style status code for the latest SGP40 read attempt.
     int air_quality_read_error;
-    /// @brief Number of valid five-minute average VOC-score entries in the rolling history.
+    /// @brief Number of valid five-minute average VOC Index entries in the rolling history.
     uint16_t air_quality_history_count;
-    /// @brief Rolling local VOC-change score history.
-    std::array<uint8_t, kLocalConditionHistoryPointCount> air_quality_history_score;
+    /// @brief Rolling five-minute average VOC Index history.
+    std::array<uint16_t, kLocalConditionHistoryPointCount> voc_index_history;
 };
 
 /// @brief Initialises the optional I2C environment sensor bus.

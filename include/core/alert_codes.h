@@ -44,6 +44,8 @@ enum class AlertCode : uint8_t
     /// The units have run different firmware for unit_fleet::kMixedFirmwareMs
     /// (#210).
     MixedFirmware,
+    /// The room's VOC Index has been Poor for kAirQualityPoorSamples (#157).
+    AirQualityPoor,
     Count,
 };
 
