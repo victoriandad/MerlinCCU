@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "tap_to_wake.h"
 #include "test_framework.h"
 #include "text_utils.h"
 
@@ -447,6 +448,44 @@ HOST_TEST(migrate_legacy_settings_v10_keeps_the_pin_with_the_sensor_uncalibrated
     EXPECT_EQ(migrated.home_assistant_cert_sha256[31], 0xABU);
     EXPECT_EQ(migrated.environment_temperature_offset_deci_celsius, 0);
     EXPECT_EQ(migrated.environment_height_m, 0);
+}
+
+HOST_TEST(migrate_legacy_settings_v11_keeps_the_calibration_and_wakes_on_a_tap)
+{
+    config_persistence::LegacyConfigSlotV11 slot = {};
+    slot.magic = config_persistence::kConfigMagic;
+    slot.version = config_persistence::kLegacyConfigVersionV11;
+    slot.payload_size = sizeof(config_persistence::LegacyRuntimeConfigV11);
+    text_utils::copy_text(slot.settings.device_name, "OldName11");
+    slot.settings.home_assistant_cert_pinned = true;
+    slot.settings.environment_temperature_offset_deci_celsius = -27;
+    slot.settings.environment_height_m = 102;
+    slot.crc32 = config_persistence::crc32(reinterpret_cast<const uint8_t*>(&slot.settings),
+                                          sizeof(config_persistence::LegacyRuntimeConfigV11));
+    EXPECT_TRUE(config_persistence::validate_legacy_slot_v11(slot));
+
+    const RuntimeConfig migrated = config_persistence::migrate_legacy_settings_v11(slot.settings);
+    EXPECT_TRUE(std::strcmp(migrated.device_name.data(), "OldName11") == 0);
+    EXPECT_TRUE(migrated.home_assistant_cert_pinned);
+    EXPECT_EQ(migrated.environment_temperature_offset_deci_celsius, -27);
+    EXPECT_EQ(migrated.environment_height_m, 102);
+    EXPECT_EQ(migrated.tap_threshold_milli_g, tap_to_wake::kDefaultMilliG);
+}
+
+HOST_TEST(sanitize_keeps_tap_to_wake_off_and_mends_a_threshold_out_of_range)
+{
+    RuntimeConfig settings = config_persistence::make_default_settings();
+    EXPECT_EQ(settings.tap_threshold_milli_g, tap_to_wake::kDefaultMilliG);
+    settings.tap_threshold_milli_g = tap_to_wake::kOff;
+    config_persistence::sanitize_settings_in_place(settings);
+    EXPECT_EQ(settings.tap_threshold_milli_g, tap_to_wake::kOff);
+    // Under the minimum is never stored, so it is not trusted as a threshold.
+    settings.tap_threshold_milli_g = 2U;
+    config_persistence::sanitize_settings_in_place(settings);
+    EXPECT_EQ(settings.tap_threshold_milli_g, tap_to_wake::kDefaultMilliG);
+    settings.tap_threshold_milli_g = 5000U;
+    config_persistence::sanitize_settings_in_place(settings);
+    EXPECT_EQ(settings.tap_threshold_milli_g, tap_to_wake::kMaxMilliG);
 }
 
 HOST_TEST(sanitize_clamps_the_sensor_calibration)

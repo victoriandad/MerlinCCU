@@ -747,3 +747,19 @@ HOST_TEST(accepting_env_sensor_keeps_it_quiet_across_restarts_until_the_board_is
     EXPECT_TRUE(has_alert(restarted, AlertCode::EnvironmentSensorFault));
     alert_history::reset();
 }
+
+HOST_TEST(a_motion_sensor_that_fails_raises_env_sensor)
+{
+    alert_history::reset();
+    ConsoleState state = make_healthy_state();
+    state.environment_sensor_status.enabled = true;
+    state.environment_sensor_status.health =
+        environment_sensor_manager::EnvironmentSensorHealth::BoardDetected;
+    alert_controller::sync(state);
+    EXPECT_FALSE(has_alert(state, AlertCode::EnvironmentSensorFault));
+
+    state.environment_sensor_status.tap_error = -1;
+    alert_controller::sync(state);
+    EXPECT_TRUE(has_alert(state, AlertCode::EnvironmentSensorFault));
+    alert_history::reset();
+}

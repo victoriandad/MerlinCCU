@@ -105,6 +105,11 @@ bool set_share_market_status(const ShareMarketStatus& share_market_status);
 bool set_environment_sensor_status(
     const environment_sensor_manager::EnvironmentSensorStatus& environment_sensor_status);
 
+/// @brief Copies what the motion sensor felt during a Tap Test (#223) into
+/// the UI state.
+/// @return True when the graph or its counts changed.
+bool set_tap_trace(const environment_sensor_manager::TapTrace& trace);
+
 /// @brief Copies the latest raw keypad monitor snapshot into the UI state.
 bool set_keypad_monitor_status(const KeypadMonitorStatus& keypad_status);
 

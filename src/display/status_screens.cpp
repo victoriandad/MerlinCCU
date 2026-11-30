@@ -14,6 +14,7 @@
 #include "panel_config.h"
 #include "screens_shared.h"
 #include "share_price_manager.h"
+#include "tap_to_wake.h"
 #include "ui_layout.h"
 
 namespace status_screens
@@ -521,6 +522,40 @@ void draw_status_resources_page(uint8_t* fb, const ConsoleState& console_state)
                                       status_row_pitch());
 }
 
+/// @brief Tap to wake for Status Sensors (#223): `Off`, or the threshold and
+/// then the age of the last tap (`0.12g 2m`), `none` before one, `ERR` when
+/// the motion sensor fails, or `-` while it is not listening yet.
+void build_tap_to_wake_text(const environment_sensor_manager::EnvironmentSensorStatus& sensor,
+                            uint32_t now_ms, char* out, size_t out_size)
+{
+    char setting[12] = {};
+    tap_to_wake::format(sensor.tap_threshold_milli_g, setting, sizeof(setting));
+    if (!sensor.enabled || sensor.tap_threshold_milli_g == tap_to_wake::kOff)
+    {
+        std::snprintf(out, out_size, "%s", sensor.enabled ? setting : "-");
+        return;
+    }
+    if (sensor.tap_error != 0)
+    {
+        std::snprintf(out, out_size, "%s ERR", setting);
+        return;
+    }
+    if (!sensor.tap_listening)
+    {
+        std::snprintf(out, out_size, "%s -", setting);
+        return;
+    }
+    if (sensor.last_tap_ms == 0U)
+    {
+        std::snprintf(out, out_size, "%s none", setting);
+        return;
+    }
+    char age_text[12] = {};
+    screens::build_elapsed_time_text(now_ms > sensor.last_tap_ms ? now_ms - sensor.last_tap_ms : 0U,
+                                     age_text, sizeof(age_text));
+    std::snprintf(out, out_size, "%s %s", setting, age_text);
+}
+
 /// @brief Draws local sensor health and readings.
 void draw_status_sensors_page(uint8_t* fb, const ConsoleState& console_state, uint32_t now_ms)
 {
@@ -576,6 +611,8 @@ void draw_status_sensors_page(uint8_t* fb, const ConsoleState& console_state, ui
     {
         std::snprintf(sensor_scan_text, sizeof(sensor_scan_text), "-");
     }
+    char sensor_tap_text[24] = {};
+    build_tap_to_wake_text(sensor, now_ms, sensor_tap_text, sizeof(sensor_tap_text));
     char sensor_error_text[16] = {};
     if (console_state.environment_sensor_status.enabled)
     {
@@ -599,6 +636,7 @@ void draw_status_sensors_page(uint8_t* fb, const ConsoleState& console_state, ui
         {"ENV HEIGHT", sensor_height_text},
         {"ENV ADDR", sensor_addresses_text},
         {"ENV SCAN", sensor_scan_text},
+        {"ENV TAP", sensor_tap_text},
         {"ENV ERR", sensor_error_text},
     };
 
@@ -813,6 +851,116 @@ void draw_status_page(uint8_t* fb, const ConsoleState& console_state, uint32_t n
     default:
         break;
     }
+}
+
+namespace
+{
+
+/// @brief Top of the Tap Test graph's scale, in thousandths of g: the
+/// smallest of these that holds both twice the threshold and the biggest
+/// jolt shown, so the threshold line sits low enough to see what clears it.
+uint16_t tap_graph_scale_milli_g(uint16_t threshold_milli_g, uint16_t peak_milli_g)
+{
+    constexpr std::array<uint16_t, 5> kScales = {100U, 200U, 500U, 1000U, 2000U};
+    const uint32_t needed =
+        std::max<uint32_t>(2U * static_cast<uint32_t>(threshold_milli_g), peak_milli_g);
+    for (const uint16_t scale : kScales)
+    {
+        if (needed <= scale)
+        {
+            return scale;
+        }
+    }
+    return kScales.back();
+}
+
+/// @brief True when the board's motion sensor was found by the last scan.
+bool motion_sensor_found(const environment_sensor_manager::EnvironmentSensorStatus& sensor)
+{
+    return std::any_of(sensor.devices.begin(), sensor.devices.end(),
+                       [](const environment_sensor_manager::EnvironmentSensorPresence& presence)
+                       {
+                           return presence.device ==
+                                      environment_sensor_manager::EnvironmentSensorDevice::Icm20948 &&
+                                  presence.detected;
+                       });
+}
+
+} // namespace
+
+void draw_tap_test_page(uint8_t* fb, const ConsoleState& console_state, uint32_t /*now_ms*/)
+{
+    const environment_sensor_manager::EnvironmentSensorStatus& sensor =
+        console_state.environment_sensor_status;
+    const environment_sensor_manager::TapTrace& trace = console_state.tap_trace;
+    if (!trace.active)
+    {
+        if (!sensor.enabled || !motion_sensor_found(sensor))
+        {
+            screens::draw_empty_state(fb, "NO MOTION SENSOR", "Details in Status > Sensors");
+        }
+        else if (sensor.tap_error != 0)
+        {
+            screens::draw_empty_state(fb, "MOTION SENSOR FAULT", "Details in Status > Sensors");
+        }
+        else
+        {
+            screens::draw_empty_state(fb, "WAITING FOR SENSOR", "The graph starts in a moment");
+        }
+        return;
+    }
+
+    uint16_t peak_milli_g = 0U;
+    for (size_t i = 0U; i < trace.point_count; ++i)
+    {
+        peak_milli_g = std::max(peak_milli_g, trace.peak_milli_g[i]);
+    }
+    const uint16_t threshold = console_state.tap_test_threshold_milli_g;
+    const uint16_t scale = tap_graph_scale_milli_g(threshold, peak_milli_g);
+
+    // The graph and its caption fill softkey rows 1 and 2, whose keys are
+    // blank, and end above the row 3 labels (PAGE-6, SCR-5).
+    constexpr TextStyle kCaptionStyle = TextStyle::Annotation;
+    constexpr int kLabelClearance = 4;
+    const int kPlotHeight =
+        ui_layout::softkey_two_line_label_top_y(2, TextStyle::Softkey) - kLabelClearance -
+        text_styles::line_height(kCaptionStyle) - screens::history_graph_caption_y(0);
+    char maximum_text[12] = {};
+    tap_to_wake::format(scale, maximum_text, sizeof(maximum_text));
+    char middle_text[12] = {};
+    tap_to_wake::format(static_cast<uint16_t>(scale / 2U), middle_text, sizeof(middle_text));
+    const screens::GraphPlotArea area = screens::draw_history_graph_frame(
+        fb, kPlotHeight, {maximum_text, middle_text, "0", "10S AGO", "NOW"});
+
+    // One bar per 125 ms, the newest at the right edge.
+    const int kPoints = static_cast<int>(environment_sensor_manager::kTapTracePointCount);
+    const int kFirst = kPoints - static_cast<int>(trace.point_count);
+    const int kBottomY = screens::graph_plot_y(area, 0, 0, scale);
+    for (size_t i = 0U; i < trace.point_count; ++i)
+    {
+        const int x = screens::graph_plot_x(area, kFirst + static_cast<int>(i), kPoints);
+        const int y = screens::graph_plot_y(area, trace.peak_milli_g[i], 0, scale);
+        framebuffer::draw_line(fb, x, kBottomY, x, y, true);
+    }
+
+    // The threshold being tried, dashed so a bar crossing it stays visible.
+    constexpr int kDashLength = 3;
+    const int kThresholdY = screens::graph_plot_y(area, threshold, 0, scale);
+    const int kPlotLeftX = area.x + area.inset;
+    const int kPlotRightX = area.x + area.width - 1 - area.inset;
+    for (int x = kPlotLeftX; x <= kPlotRightX; x += 2 * kDashLength)
+    {
+        framebuffer::draw_hline(fb, x, std::min(x + kDashLength - 1, kPlotRightX), kThresholdY,
+                                true);
+    }
+
+    char peak_text[12] = {};
+    tap_to_wake::format(peak_milli_g, peak_text, sizeof(peak_text));
+    char caption[40] = {};
+    std::snprintf(caption, sizeof(caption), "Peak %s   Taps %u", peak_milli_g == 0U ? "0g" : peak_text,
+                  static_cast<unsigned>(trace.tap_count));
+    screens::draw_text(fb, area.x, screens::history_graph_caption_y(kPlotHeight), caption,
+                       kCaptionStyle);
 }
 
 } // namespace status_screens

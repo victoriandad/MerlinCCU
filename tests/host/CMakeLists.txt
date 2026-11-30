@@ -96,6 +96,7 @@ add_executable(host_tests
     ${MERLIN_ROOT}/src/network/share_feed_parser.cpp
     ${MERLIN_ROOT}/src/sensors/local_conditions.cpp
     ${MERLIN_ROOT}/src/sensors/environment_calibration.cpp
+    ${MERLIN_ROOT}/src/sensors/tap_to_wake.cpp
     ${MERLIN_ROOT}/src/display/framebuffer.cpp
     ${MERLIN_ROOT}/src/display/raster_builder.cpp
     ${MERLIN_ROOT}/src/display/screen_banners.cpp

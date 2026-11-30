@@ -72,6 +72,7 @@ constexpr uint8_t kPinterLines = static_cast<uint8_t>(screens::kMaxSoftkeyLabelL
 constexpr PageType kKey = PageType::Key;
 constexpr PageType kBody = PageType::Body;
 constexpr PageType kDiagnostic = PageType::Diagnostic;
+constexpr PageType kTuning = PageType::Tuning;
 
 constexpr Refresh kOnChange = Refresh::OnChange;
 constexpr Refresh kDataAge = Refresh::DataAge;
@@ -109,7 +110,7 @@ constexpr std::array<PageDescriptor, kMenuPageCount> kPages = {{
      nullptr, status_screens::draw_status_page,
      nullptr, nullptr, Refresh::Telemetry, kNoFetch},
     {MenuPage::StatusSensors, "SENSORS", MenuPage::Status, kBody, kStd, kLines,
-     nullptr, status_screens::draw_status_page,
+     status_controller::build_sensors_softkeys, status_screens::draw_status_page,
      nullptr, nullptr, kDataAge, kNoFetch},
     {MenuPage::StatusIntegrations, "INTEGRATIONS", MenuPage::Status, kBody, kStd, kLines,
      nullptr, status_screens::draw_status_page,
@@ -197,6 +198,9 @@ constexpr std::array<PageDescriptor, kMenuPageCount> kPages = {{
     {MenuPage::StatusUnits, "UNITS", MenuPage::Status, kBody, kStd, kLines,
      nullptr, status_screens::draw_status_page,
      nullptr, nullptr, kDataAge, kNoFetch},
+    {MenuPage::TapTest, "TAP TEST", MenuPage::StatusSensors, kTuning, kStd, kLines,
+     status_controller::build_tap_test_softkeys, status_screens::draw_tap_test_page,
+     status_controller::enter_tap_test, nullptr, kOnChange, kNoFetch},
 }};
 // clang-format on
 

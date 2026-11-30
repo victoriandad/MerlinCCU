@@ -19,4 +19,7 @@ inline constexpr bool ENVIRONMENT_SENSOR_ENABLED = false;
 inline constexpr int ENVIRONMENT_SENSOR_I2C_BUS = 0;
 inline constexpr int ENVIRONMENT_SENSOR_I2C_SDA_GPIO = 20;
 inline constexpr int ENVIRONMENT_SENSOR_I2C_SCL_GPIO = 21;
-inline constexpr uint32_t ENVIRONMENT_SENSOR_I2C_BAUDRATE_HZ = 100000U;
+// Fast mode: every chip on the board supports 400 kHz, and the Tap Test page
+// (#223) reads about 6.7 KB a second of motion samples, which at 100 kHz
+// would take most of the main loop.
+inline constexpr uint32_t ENVIRONMENT_SENSOR_I2C_BAUDRATE_HZ = 400000U;

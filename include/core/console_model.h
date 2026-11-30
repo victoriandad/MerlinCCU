@@ -185,6 +185,8 @@ enum class MenuPage : uint8_t
     AlertHistoryDetail,
     /// The other CCUs on the broker and their state (#210).
     StatusUnits,
+    /// Tries tap-to-wake thresholds against a live graph of jolts (#223).
+    TapTest,
     Count,
 };
 
@@ -745,6 +747,11 @@ enum class SoftKeyRoute : uint8_t
     ResetFonts,
     /// Gives the selected style font `slot` (fonts::FontFace).
     SelectFontFace,
+    /// Tap Test (#223): moves the threshold being tried down or up a step.
+    DecreaseTapThreshold,
+    IncreaseTapThreshold,
+    /// Tap Test: stores the threshold being tried as this unit's setting.
+    SaveTapThreshold,
 };
 
 /// @brief Maximum simultaneously active alerts (matches ConsoleState::active_alerts).
@@ -1156,6 +1163,10 @@ struct ConsoleState
     ImageFootprintStatus image_footprint_status;
     DisplayTimingStatus display_timing_status;
     environment_sensor_manager::EnvironmentSensorStatus environment_sensor_status;
+    /// @brief Tap Test page (#223): the threshold being tried, which SAVE
+    /// stores, and what the motion sensor has felt meanwhile.
+    uint16_t tap_test_threshold_milli_g;
+    environment_sensor_manager::TapTrace tap_trace;
     KeypadDebugStatus keypad_debug_status;
     uint8_t alert_count;
     uint8_t alert_list_page_index;

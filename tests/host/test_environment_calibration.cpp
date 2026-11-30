@@ -3,6 +3,7 @@
 #include <cstring>
 
 #include "local_conditions.h"
+#include "tap_to_wake.h"
 #include "test_framework.h"
 
 using environment_calibration::apply;
@@ -193,6 +194,55 @@ HOST_TEST(home_assistant_states_are_bare_numbers_or_none)
 
     sensor.enabled = false;
     EXPECT_TRUE(std::strcmp(state(RoomReading::Humidity), "None") == 0);
+}
+
+HOST_TEST(tap_threshold_reads_from_the_form_in_g)
+{
+    uint16_t value = 777U;
+    EXPECT_TRUE(tap_to_wake::parse("0.12", &value));
+    EXPECT_EQ(value, 120U);
+    EXPECT_TRUE(tap_to_wake::parse("0.5", &value));
+    EXPECT_EQ(value, 500U);
+    EXPECT_TRUE(tap_to_wake::parse("1", &value));
+    EXPECT_EQ(value, 1000U);
+    EXPECT_TRUE(tap_to_wake::parse("0", &value));
+    EXPECT_EQ(value, tap_to_wake::kOff);
+
+    value = 777U;
+    EXPECT_FALSE(tap_to_wake::parse("0.01", &value)); // under the minimum
+    EXPECT_FALSE(tap_to_wake::parse("1.01", &value));
+    EXPECT_FALSE(tap_to_wake::parse("0.125", &value));
+    EXPECT_FALSE(tap_to_wake::parse("", &value));
+    EXPECT_FALSE(tap_to_wake::parse(".", &value));
+    EXPECT_FALSE(tap_to_wake::parse("-0.1", &value));
+    EXPECT_FALSE(tap_to_wake::parse("0.1g", &value));
+    EXPECT_EQ(value, 777U);
+}
+
+HOST_TEST(tap_threshold_formats_for_the_panel_and_the_form)
+{
+    char text[12] = {};
+    tap_to_wake::format(120U, text, sizeof(text));
+    EXPECT_TRUE(std::strcmp(text, "0.12g") == 0);
+    tap_to_wake::format(tap_to_wake::kOff, text, sizeof(text));
+    EXPECT_TRUE(std::strcmp(text, "Off") == 0);
+    tap_to_wake::format(1000U, text, sizeof(text));
+    EXPECT_TRUE(std::strcmp(text, "1.00g") == 0);
+    tap_to_wake::format_form_value(120U, text, sizeof(text));
+    EXPECT_TRUE(std::strcmp(text, "0.12") == 0);
+    tap_to_wake::format_form_value(tap_to_wake::kOff, text, sizeof(text));
+    EXPECT_TRUE(std::strcmp(text, "0") == 0);
+}
+
+HOST_TEST(tap_threshold_steps_on_its_grid_and_stops_at_the_ends)
+{
+    EXPECT_EQ(tap_to_wake::step(120U, 1), 140U);
+    EXPECT_EQ(tap_to_wake::step(120U, -1), 100U);
+    // A value typed off the grid moves to the neighbouring step.
+    EXPECT_EQ(tap_to_wake::step(130U, 1), 140U);
+    EXPECT_EQ(tap_to_wake::step(130U, -1), 120U);
+    EXPECT_EQ(tap_to_wake::step(tap_to_wake::kMinMilliG, -1), tap_to_wake::kMinMilliG);
+    EXPECT_EQ(tap_to_wake::step(tap_to_wake::kMaxMilliG, 1), tap_to_wake::kMaxMilliG);
 }
 
 HOST_TEST(temperature_offset_formats_with_one_decimal)
