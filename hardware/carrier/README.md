@@ -159,15 +159,17 @@ lamps need; fit the jumper only then.
 ## The board
 
 Two layers, 100 × 70 mm, with an M3 hole in each corner, 4 mm in from each
-edge. The top edge faces the display, so its two connectors sit there; the
-keypad headers sit along the bottom, beside the USB-C socket, whose mouth is
-flush with the bottom edge. The Pico lies across the middle, its own USB
+edge. The board sits behind the keypad (see `../enclosure`), so its top edge
+faces the display and the keypad's own connector: the two display
+connectors and the keypad header J4 sit there. The spare keypad pins and
+the lamp drivers sit along the bottom, beside the USB-C socket, whose mouth
+is flush with the bottom edge. Tracks keep 0.5 mm from every edge. The Pico lies across the middle, its own USB
 socket to the right and its antenna to the left, where the copper is kept
 clear. Power nets are 0.6 mm wide, signals 0.25 mm; both layers are
 otherwise filled with ground.
 
 Tallest parts above the board: the Pico and sensor board stack on their
-sockets (about 25 mm), then the RECOM regulator U3 (about 10 mm).
+sockets (about 27 mm), then the regulator U3 (about 10 mm).
 
 ## Ordering from JLCPCB
 

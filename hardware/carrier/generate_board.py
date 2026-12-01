@@ -70,11 +70,15 @@ PLACEMENT: dict[str, tuple[float, float, float]] = {
     "U1": (36.0, 32.0, -90),
     "R15": (66.0, 41.0, 0),
     "R16": (66.0, 44.0, 0),
-    # Display J1 ribbon, above the Pico's GPIO0-5.
-    "J2": (47.0, 7.0, 90),
-    "R7": (40.0, 16.0, 90), "R8": (43.2, 16.0, 90), "R9": (46.4, 16.0, 90),
-    "R10": (49.6, 16.0, 90), "R6": (52.8, 16.0, 90), "R11": (56.0, 16.0, 90),
-    "R12": (59.2, 16.0, 90),
+    # Keypad ribbon, top middle: the keypad's own connector sits just above
+    # this edge when the board is fitted behind the panel (enclosure fit
+    # check), so the ribbon drops straight onto it.
+    "J4": (50.0, 4.5, 90),
+    # Display J1 ribbon, top right, under the display's connectors.
+    "J2": (77.0, 7.0, 90),
+    "R7": (66.0, 16.0, 90), "R8": (69.2, 16.0, 90), "R9": (72.4, 16.0, 90),
+    "R10": (75.6, 16.0, 90), "R6": (78.8, 16.0, 90), "R11": (82.0, 16.0, 90),
+    "R12": (85.2, 16.0, 90),
     # Display J2 lead, brightness and low power, top left.
     "J3": (20.0, 5.5, 0),
     "U4": (20.0, 16.0, 0),
@@ -82,13 +86,13 @@ PLACEMENT: dict[str, tuple[float, float, float]] = {
     "C8": (27.0, 16.0, 0),
     "Q2": (29.5, 6.0, 0),
     "R13": (29.5, 10.5, 0),
-    # Lamp drivers, top right.
-    "J6": (80.0, 5.0, 90),
-    "JP1": (80.0, 10.0, 90),
-    "Q3": (73.0, 15.0, 0),
-    "Q4": (80.0, 15.0, 0),
-    "R17": (73.0, 19.5, 0),
-    "R18": (80.0, 19.5, 0),
+    # Lamp drivers, bottom left.
+    "J6": (14.0, 64.0, 90),
+    "JP1": (14.0, 59.0, 90),
+    "Q3": (24.0, 58.0, 0),
+    "Q4": (30.0, 58.0, 0),
+    "R17": (24.0, 62.5, 0),
+    "R18": (30.0, 62.5, 0),
     # 5 V regulator, 15 V switch, supply sense, right middle.
     "U3": (78.0, 28.0, 0),
     "C4": (74.0, 35.0, 0),
@@ -108,13 +112,19 @@ PLACEMENT: dict[str, tuple[float, float, float]] = {
     "C1": (90.0, 50.0, 0),
     "F1": (90.0, 54.5, 0),
     "D2": (90.0, 60.5, 0),
-    # Keypad, bottom left.
-    "J4": (20.0, 63.0, 90),
+    # Keypad spare pins, bottom middle.
     "J5": (45.0, 63.0, 90),
 }
-# Keypad resistors R20-R34 in a row between the Pico and the keypad header.
+# Keypad resistors R20-R34 in two rows between the keypad header and the
+# Pico's GPIO0-15 edge.
+KEYPAD_RESISTOR_X = 38.8
+KEYPAD_RESISTOR_PITCH = 3.2
+KEYPAD_RESISTOR_ROWS = (12.5, 16.5)
+KEYPAD_RESISTORS_PER_ROW = 8
 for _index in range(15):
-    PLACEMENT[f"R{20 + _index}"] = (12.0 + _index * 3.2, 52.0, 90)
+    _row, _column = divmod(_index, KEYPAD_RESISTORS_PER_ROW)
+    PLACEMENT[f"R{20 + _index}"] = (KEYPAD_RESISTOR_X + _column * KEYPAD_RESISTOR_PITCH,
+                                    KEYPAD_RESISTOR_ROWS[_row], 90)
 
 # The USB-C socket's mouth sits flush with the bottom edge. Its footprint
 # origin is the body centre and the body runs 3.65 mm either side.
@@ -131,12 +141,12 @@ MOUNTING_HOLES = {
 SILKSCREEN = [
     # (text, x, y, size)
     ("MerlinCCU carrier", 50.0, 67.5, 1.2),
-    ("DISPLAY J1", 47.0, 13.0, 1.0),
+    ("DISPLAY J1", 77.0, 13.0, 1.0),
     ("DISPLAY J2", 20.0, 9.8, 1.0),
-    ("KEYPAD", 20.0, 59.0, 1.0),
+    ("KEYPAD", 50.0, 9.0, 1.0),
     ("KEYPAD SPARE", 45.0, 58.5, 1.0),
-    ("LAMPS", 88.0, 5.0, 1.0),
-    ("1-2 5V  2-3 15V", 91.0, 10.0, 0.8),
+    ("LAMPS", 14.0, 53.5, 1.0),
+    ("1-2 5V  2-3 15V", 14.0, 55.5, 0.8),
     ("USB-C PD 27W+", 80.0, 59.5, 1.0),
 ]
 
@@ -271,6 +281,37 @@ def add_silkscreen(board: pcbnew.BOARD) -> None:
         board.Add(item)
 
 
+def add_edge_keepouts(board: pcbnew.BOARD) -> None:
+    """Keep tracks and vias EDGE_CLEARANCE from the board edge.
+
+    Freerouting only knows its own clearance to the outline, which is less
+    than the edge clearance DRC checks, so a strip along each edge is made
+    a rule area that it routes around. The ground pour may still fill it up
+    to its own inset.
+    """
+    strips = ((0.0, 0.0, BOARD_WIDTH, EDGE_CLEARANCE),
+              (0.0, BOARD_HEIGHT - EDGE_CLEARANCE, BOARD_WIDTH, BOARD_HEIGHT),
+              (0.0, 0.0, EDGE_CLEARANCE, BOARD_HEIGHT),
+              (BOARD_WIDTH - EDGE_CLEARANCE, 0.0, BOARD_WIDTH, BOARD_HEIGHT))
+    layers = pcbnew.LSET()
+    layers.AddLayer(pcbnew.F_Cu)
+    layers.AddLayer(pcbnew.B_Cu)
+    for x0, y0, x1, y1 in strips:
+        zone = pcbnew.ZONE(board)
+        zone.SetIsRuleArea(True)
+        zone.SetLayerSet(layers)
+        zone.SetDoNotAllowTracks(True)
+        zone.SetDoNotAllowVias(True)
+        zone.SetDoNotAllowPads(False)
+        zone.SetDoNotAllowFootprints(False)
+        zone.SetDoNotAllowZoneFills(False)
+        outline = zone.Outline()
+        outline.NewOutline()
+        for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)):
+            outline.Append(mm(x), mm(y))
+        board.Add(zone)
+
+
 def add_ground_pours(board: pcbnew.BOARD) -> None:
     ground = board.FindNet(SCHEMATIC_NET_PREFIX + "GND")
     inset = EDGE_CLEARANCE
@@ -332,6 +373,7 @@ def main() -> int:
     board = pcbnew.BOARD()
     add_footprints(board)
     add_outline(board)
+    add_edge_keepouts(board)
     add_silkscreen(board)
     if "--place-only" not in sys.argv:
         apply_rules(board, ROUTING_CLEARANCE)
