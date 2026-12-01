@@ -152,8 +152,8 @@ def schematic_value(part: design.Part) -> str:
 
 
 def in_bom(part: design.Part) -> bool:
-    """Power flags and bare mounting holes are not parts anyone buys."""
-    return not part.ref.startswith("#") and not part.lib_id.startswith("Mechanical:")
+    """Power flags, mounting holes and test points are not parts anyone buys."""
+    return not part.ref.startswith("#") and not part.lib_id.startswith(design.BARE_FOOTPRINT_SYMBOLS)
 
 
 def symbol_fields(part: design.Part, flat: list) -> dict[str, str]:

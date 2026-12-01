@@ -126,6 +126,17 @@ for _index in range(15):
     PLACEMENT[f"R{20 + _index}"] = (KEYPAD_RESISTOR_X + _column * KEYPAD_RESISTOR_PITCH,
                                     KEYPAD_RESISTOR_ROWS[_row], 90)
 
+# Test points in a row below the Pico, in design.TEST_POINTS order (a GND
+# loop at each end), each labelled with its net underneath.
+TEST_POINT_X = 30.0
+TEST_POINT_PITCH = 4.0
+TEST_POINT_Y = 49.0
+TEST_POINT_LABEL_Y = 51.8
+TEST_POINT_LABEL_SIZE = 0.8  # The board's minimum silkscreen text height.
+TEST_POINT_LABELS = {"PD_GOOD_N": "PDG", "+5V": "5V", "+3V3": "3V3"}
+for _index, (_ref, _net, _footprint) in enumerate(design.TEST_POINTS):
+    PLACEMENT[_ref] = (TEST_POINT_X + _index * TEST_POINT_PITCH, TEST_POINT_Y, 0)
+
 # The USB-C socket's mouth sits flush with the bottom edge. Its footprint
 # origin is the body centre and the body runs 3.65 mm either side.
 USB_X = 80.0
@@ -149,6 +160,9 @@ SILKSCREEN = [
     ("1-2 5V  2-3 15V", 14.0, 55.5, 0.8),
     ("USB-C PD 27W+", 80.0, 59.5, 1.0),
 ]
+SILKSCREEN += [(TEST_POINT_LABELS.get(_net, _net), TEST_POINT_X + _index * TEST_POINT_PITCH,
+                TEST_POINT_LABEL_Y, TEST_POINT_LABEL_SIZE)
+               for _index, (_ref, _net, _footprint) in enumerate(design.TEST_POINTS)]
 
 
 def mm(value: float) -> int:
@@ -254,6 +268,10 @@ def add_footprints(board: pcbnew.BOARD) -> None:
             footprint.SetPosition(point(USB_X, BOARD_HEIGHT - USB_BODY_HALF_DEPTH))
         elif part.ref in PLACEMENT:
             place(footprint, *PLACEMENT[part.ref])
+            if part.lib_id.startswith(design.BARE_FOOTPRINT_SYMBOLS):
+                # Labelled by net in the silkscreen instead.
+                footprint.Reference().SetVisible(False)
+                footprint.Value().SetVisible(False)
         else:
             raise KeyError(f"{part.ref} has no placement")
 

@@ -10,8 +10,8 @@ Writes into jlcpcb/:
 - carrier-bom.csv: one line per part type with its LCSC number.
 - carrier-cpl.csv: where each part sits and which way it turns.
 
-Parts marked DNP, the mounting holes and design.NOT_ASSEMBLED (the Pico
-sockets) are left out of the BOM and CPL.
+Parts marked DNP, the mounting holes, the test points and
+design.NOT_ASSEMBLED (the Pico sockets) are left out of the BOM and CPL.
 """
 
 from __future__ import annotations
@@ -58,7 +58,7 @@ def assembled_parts() -> list[design.Part]:
     """Parts JLCPCB fits; stops if any of them lacks an LCSC number."""
     parts = [p for p in design.PARTS
              if p.footprint and not p.dnp and p.ref not in design.NOT_ASSEMBLED
-             and not p.lib_id.startswith("Mechanical:")]
+             and not p.lib_id.startswith(design.BARE_FOOTPRINT_SYMBOLS)]
     missing = [p.ref for p in parts if "LCSC" not in p.fields]
     if missing:
         sys.exit(f"no LCSC number for {', '.join(missing)}: add it to design.LCSC_PARTS")

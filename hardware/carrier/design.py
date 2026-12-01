@@ -218,6 +218,27 @@ add("JP1", "Connector_Generic:Conn_01x03", "Lamp supply",
     "Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical", (535.94, 358.14),
     {"1": "+5V", "2": "LAMP_V", "3": "V15"})
 
+# --- Test points -------------------------------------------------------------
+
+NOTES.append((101.6, 375.92, "TEST POINTS for bring-up before the Pico and the CCU are fitted.\n"
+              "The supplies are otherwise only on the shrouded display header or the\n"
+              "Pico socket; PD_GOOD_N is nowhere else. GND pads take a wire loop for a clip."))
+TEST_POINT_PAD = "TestPoint:TestPoint_Pad_D1.5mm"
+TEST_POINT_LOOP = "TestPoint:TestPoint_THTPad_D2.5mm_Drill1.2mm"
+TEST_POINTS = (
+    ("TP1", "GND", TEST_POINT_LOOP),
+    ("TP2", "VBUS", TEST_POINT_PAD),
+    ("TP3", "VIN", TEST_POINT_PAD),
+    ("TP4", "PD_GOOD_N", TEST_POINT_PAD),
+    ("TP5", "V15", TEST_POINT_PAD),
+    ("TP6", "+5V", TEST_POINT_PAD),
+    ("TP7", "VSYS", TEST_POINT_PAD),
+    ("TP8", "+3V3", TEST_POINT_PAD),
+    ("TP9", "GND", TEST_POINT_LOOP),
+)
+for index, (ref, net, footprint) in enumerate(TEST_POINTS):
+    add(ref, "Connector:TestPoint", net, footprint, (101.6 + index * 15.24, 393.7), {"1": net})
+
 # --- Mounting ----------------------------------------------------------------
 
 for index in range(4):
@@ -263,6 +284,9 @@ LCSC_PARTS = {
 
 # Not fitted by JLCPCB: the Pico and sensor board plug into sockets you fit.
 NOT_ASSEMBLED = {"U1"}
+# Symbols that are only a footprint, with no part to buy: mounting holes and
+# test points.
+BARE_FOOTPRINT_SYMBOLS = ("Mechanical:", "Connector:TestPoint")
 
 for _part in PARTS:
     if (_part.value, _part.footprint) in LCSC_PARTS:

@@ -156,6 +156,35 @@ this end, so wire *n* reaches pin *n* at both ends.
 the supply and the two switched returns. These wait for #229 to say what the
 lamps need; fit the jumper only then.
 
+### Test points
+
+A row of labelled pads below the Pico, TP1–TP9: GND, VBUS, VIN, PDG
+(`PD_GOOD_N`), V15, 5V, VSYS, 3V3, GND. The supplies are otherwise reachable
+only inside the shrouded display header or the Pico socket, and `PD_GOOD_N`
+nowhere else. The two GND pads are plated holes: solder in a loop of wire
+for a meter clip. None of these are fitted parts.
+
+## Bring-up
+
+Before the Pico, the sensor board or the CCU is connected. Black meter lead
+on a GND loop throughout.
+
+1. **No Pico, no CCU.** Plug in the USB-C charger.
+   - VBUS and VIN: 15 V (VIN a hair lower). VIN at 0 V with VBUS present
+     means F1 has tripped.
+   - PDG: near 0 V. At several volts the charger has not agreed 15 V; V15
+     will then be 0 V and the display stays off by design.
+   - V15: 15 V, and **never 20 V**: this rail goes straight to the display's
+     high-voltage input. Stop if it reads anything over 16 V.
+   - 5V: 4.9–5.1 V. VSYS: about 4.7 V (5 V less D1's drop).
+   - 3V3: 0 V, since the Pico makes it.
+2. **Fit the sensor board and Pico.** Power again.
+   - 3V3: 3.3 V. VSYS and 5V as before.
+   - GPIO26 (VIN_SENSE) reads VIN divided by 11: about 1.36 V at 15 V.
+3. **Connect the CCU**, power off: the display ribbon to J2, the brightness
+   lead to J3, the keypad ribbon to J4. Power again and check the display
+   lights and the keys respond.
+
 ## The board
 
 Two layers, 100 × 70 mm, with an M3 hole in each corner, 4 mm in from each

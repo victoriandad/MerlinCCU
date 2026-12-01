@@ -6698,6 +6698,129 @@
 			)
 			(embedded_fonts no)
 		)
+		(symbol "Connector:TestPoint"
+			(pin_numbers
+				(hide yes)
+			)
+			(pin_names
+				(offset 0.762)
+				(hide yes)
+			)
+			(exclude_from_sim no)
+			(in_bom yes)
+			(on_board yes)
+			(in_pos_files yes)
+			(duplicate_pin_numbers_are_jumpers no)
+			(property "Reference" "TP"
+				(at 0 6.858 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Value" "TestPoint"
+				(at 0 5.08 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Footprint" ""
+				(at 5.08 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Datasheet" ""
+				(at 5.08 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Description" "test point"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "ki_keywords" "test point tp"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "ki_fp_filters" "Pin* Test*"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(symbol "TestPoint_0_1"
+				(circle
+					(center 0 3.302)
+					(radius 0.762)
+					(stroke
+						(width 0)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+			)
+			(symbol "TestPoint_1_1"
+				(pin passive line
+					(at 0 0 90)
+					(length 2.54)
+					(name "1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+			)
+			(embedded_fonts no)
+		)
 		(symbol "Mechanical:MountingHole"
 			(pin_names
 				(offset 1.016)
@@ -14154,6 +14277,672 @@
 		(uuid "0929fee8-a49e-5b96-bac7-2b573ac59742")
 	)
 	(symbol
+		(lib_id "Connector:TestPoint")
+		(at 101.6 393.7 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board yes)
+		(dnp no)
+		(uuid "37dcf75c-0f35-599f-8b48-d5bdbcb85f0e")
+		(property "Reference" "TP1"
+			(at 101.6 386.842 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 101.6 388.62 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "TestPoint:TestPoint_THTPad_D2.5mm_Drill1.2mm"
+			(at 101.6 393.7 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 101.6 393.7 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "test point"
+			(at 101.6 393.7 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "53f8c0e4-ab57-5252-a17f-2ba4a5ec526e")
+		)
+		(instances
+			(project "carrier"
+				(path "/2ed3e51d-ff4e-579e-9e52-5b9a107a5b2a"
+					(reference "TP1")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "GND"
+		(at 101.6 393.7 270)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "aa98cc34-c160-5e22-970a-6a1c6af8f976")
+	)
+	(symbol
+		(lib_id "Connector:TestPoint")
+		(at 116.84 393.7 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board yes)
+		(dnp no)
+		(uuid "fb4f48fc-3633-5aca-b5c9-bf0fa6233816")
+		(property "Reference" "TP2"
+			(at 116.84 386.842 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "VBUS"
+			(at 116.84 388.62 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "TestPoint:TestPoint_Pad_D1.5mm"
+			(at 116.84 393.7 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 116.84 393.7 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "test point"
+			(at 116.84 393.7 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "57127b52-cbf8-5310-af0a-1144361bb49d")
+		)
+		(instances
+			(project "carrier"
+				(path "/2ed3e51d-ff4e-579e-9e52-5b9a107a5b2a"
+					(reference "TP2")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "VBUS"
+		(at 116.84 393.7 270)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "9ef8ae9d-abe0-50e9-b87e-5efffe912d7b")
+	)
+	(symbol
+		(lib_id "Connector:TestPoint")
+		(at 132.08 393.7 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board yes)
+		(dnp no)
+		(uuid "177184f1-6711-524d-9c2b-e73d2181e4b7")
+		(property "Reference" "TP3"
+			(at 132.08 386.842 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "VIN"
+			(at 132.08 388.62 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "TestPoint:TestPoint_Pad_D1.5mm"
+			(at 132.08 393.7 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 132.08 393.7 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "test point"
+			(at 132.08 393.7 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "116a164e-c7fc-5b06-80ef-e00c2b22e34a")
+		)
+		(instances
+			(project "carrier"
+				(path "/2ed3e51d-ff4e-579e-9e52-5b9a107a5b2a"
+					(reference "TP3")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "VIN"
+		(at 132.08 393.7 270)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "01f6af94-cd59-5cae-8d4a-f91b2073c797")
+	)
+	(symbol
+		(lib_id "Connector:TestPoint")
+		(at 147.32 393.7 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board yes)
+		(dnp no)
+		(uuid "a5144cf5-9f93-5982-8ca2-04d68bdc0304")
+		(property "Reference" "TP4"
+			(at 147.32 386.842 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "PD_GOOD_N"
+			(at 147.32 388.62 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "TestPoint:TestPoint_Pad_D1.5mm"
+			(at 147.32 393.7 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 147.32 393.7 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "test point"
+			(at 147.32 393.7 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "f31c439a-1b45-5833-ae53-361f1a70e16e")
+		)
+		(instances
+			(project "carrier"
+				(path "/2ed3e51d-ff4e-579e-9e52-5b9a107a5b2a"
+					(reference "TP4")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "PD_GOOD_N"
+		(at 147.32 393.7 270)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "6ab5c771-246a-5b38-b6f6-55c774f1bd9f")
+	)
+	(symbol
+		(lib_id "Connector:TestPoint")
+		(at 162.56 393.7 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board yes)
+		(dnp no)
+		(uuid "cf3d198f-8501-5278-bab7-239d84f28f8a")
+		(property "Reference" "TP5"
+			(at 162.56 386.842 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "V15"
+			(at 162.56 388.62 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "TestPoint:TestPoint_Pad_D1.5mm"
+			(at 162.56 393.7 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 162.56 393.7 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "test point"
+			(at 162.56 393.7 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "289b45c2-f13e-5fbf-b4fc-1d47ca7d4b1c")
+		)
+		(instances
+			(project "carrier"
+				(path "/2ed3e51d-ff4e-579e-9e52-5b9a107a5b2a"
+					(reference "TP5")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "V15"
+		(at 162.56 393.7 270)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "c63f1913-611a-51a8-8979-9b2ce11e6d41")
+	)
+	(symbol
+		(lib_id "Connector:TestPoint")
+		(at 177.8 393.7 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board yes)
+		(dnp no)
+		(uuid "18ce0d59-781f-5f55-9839-87475a34c64d")
+		(property "Reference" "TP6"
+			(at 177.8 386.842 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "+5V"
+			(at 177.8 388.62 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "TestPoint:TestPoint_Pad_D1.5mm"
+			(at 177.8 393.7 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 177.8 393.7 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "test point"
+			(at 177.8 393.7 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "cafbf171-677d-520e-ac5d-242f5cff4eca")
+		)
+		(instances
+			(project "carrier"
+				(path "/2ed3e51d-ff4e-579e-9e52-5b9a107a5b2a"
+					(reference "TP6")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "+5V"
+		(at 177.8 393.7 270)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "3e793832-c25a-52d4-8d64-0aee13cd1132")
+	)
+	(symbol
+		(lib_id "Connector:TestPoint")
+		(at 193.04 393.7 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board yes)
+		(dnp no)
+		(uuid "9719d042-c5b4-588f-8154-1a4caf3d0773")
+		(property "Reference" "TP7"
+			(at 193.04 386.842 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "VSYS"
+			(at 193.04 388.62 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "TestPoint:TestPoint_Pad_D1.5mm"
+			(at 193.04 393.7 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 193.04 393.7 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "test point"
+			(at 193.04 393.7 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "35bdb365-1075-5dbe-aac8-6019bfa2a9d3")
+		)
+		(instances
+			(project "carrier"
+				(path "/2ed3e51d-ff4e-579e-9e52-5b9a107a5b2a"
+					(reference "TP7")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "VSYS"
+		(at 193.04 393.7 270)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "3bd07ad3-7d04-5e8a-974c-74093496da47")
+	)
+	(symbol
+		(lib_id "Connector:TestPoint")
+		(at 208.28 393.7 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board yes)
+		(dnp no)
+		(uuid "c9ad5510-f519-5b5c-8d29-c09afb21fddc")
+		(property "Reference" "TP8"
+			(at 208.28 386.842 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "+3V3"
+			(at 208.28 388.62 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "TestPoint:TestPoint_Pad_D1.5mm"
+			(at 208.28 393.7 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 208.28 393.7 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "test point"
+			(at 208.28 393.7 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "3ee7830d-9b66-5861-9ad9-58b0a5a8d982")
+		)
+		(instances
+			(project "carrier"
+				(path "/2ed3e51d-ff4e-579e-9e52-5b9a107a5b2a"
+					(reference "TP8")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "+3V3"
+		(at 208.28 393.7 270)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "4d735af9-30b7-56c3-a058-5e8711da41a8")
+	)
+	(symbol
+		(lib_id "Connector:TestPoint")
+		(at 223.52 393.7 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board yes)
+		(dnp no)
+		(uuid "b15b6765-f021-5626-b481-2c6ce3009731")
+		(property "Reference" "TP9"
+			(at 223.52 386.842 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 223.52 388.62 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "TestPoint:TestPoint_THTPad_D2.5mm_Drill1.2mm"
+			(at 223.52 393.7 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 223.52 393.7 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "test point"
+			(at 223.52 393.7 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "503b0868-0656-5832-a3e3-c1ba737f6ed3")
+		)
+		(instances
+			(project "carrier"
+				(path "/2ed3e51d-ff4e-579e-9e52-5b9a107a5b2a"
+					(reference "TP9")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "GND"
+		(at 223.52 393.7 270)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "5d0b83cc-2657-5f38-a46d-349de92a0f09")
+	)
+	(symbol
 		(lib_id "Mechanical:MountingHole")
 		(at 25.4 388.62 0)
 		(unit 1)
@@ -14484,6 +15273,17 @@
 			(justify left bottom)
 		)
 		(uuid "f8efcccd-4ead-592b-b5bc-1d446f280484")
+	)
+	(text "TEST POINTS for bring-up before the Pico and the CCU are fitted.\nThe supplies are otherwise only on the shrouded display header or the\nPico socket; PD_GOOD_N is nowhere else. GND pads take a wire loop for a clip."
+		(exclude_from_sim no)
+		(at 101.6 375.92 0)
+		(effects
+			(font
+				(size 2 2)
+			)
+			(justify left bottom)
+		)
+		(uuid "49dea885-0f6d-5215-9138-944f4f269dfb")
 	)
 	(sheet_instances
 		(path "/"
