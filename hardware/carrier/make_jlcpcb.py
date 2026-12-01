@@ -45,6 +45,12 @@ JLC_ROTATION_OFFSETS = {
     "TSSOP-": -90.0,
     "SSOP-": -90.0,
 }
+# Footprints whose JLCPCB model sits off its pads: name -> (x, y) mm to move,
+# in KiCad's frame (y down). The USB-C model sat about 1.1 mm towards the
+# board edge, its leads short of their pads; moved by eye in the preview.
+JLC_POSITION_OFFSETS = {
+    "USB_C_Receptacle_HRO_TYPE-C-31-M-12": (0.0, -1.1),
+}
 
 
 def assembled_parts() -> list[design.Part]:
@@ -110,6 +116,8 @@ def write_cpl(parts: list[design.Part]) -> None:
             rotation = (footprint.GetOrientationDegrees() + rotation_offset(footprint)) % 360
             if footprint.GetAttributes() & pcbnew.FP_THROUGH_HOLE:
                 position = pad_centre(footprint)
+            dx, dy = JLC_POSITION_OFFSETS.get(footprint_name(footprint), (0.0, 0.0))
+            position = position + pcbnew.VECTOR2I(pcbnew.FromMM(dx), pcbnew.FromMM(dy))
             writer.writerow([footprint.GetReference(),
                              f"{pcbnew.ToMM(position.x):.3f}",
                              f"{-pcbnew.ToMM(position.y):.3f}",
