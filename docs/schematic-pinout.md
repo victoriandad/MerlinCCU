@@ -1,8 +1,10 @@
 # MerlinCCU Schematic Pinout Draft
 
-This is the working connection list for turning the bench harness into a
-schematic. It reflects the current firmware configuration and the confirmed
-front-panel matrix notes in `README.md`.
+This is the connection list the carrier board (`hardware/carrier/`) is built
+from. The keypad GPIOs are the carrier's wiring, which is also the firmware's
+default (`src/core/input.cpp`); their order lets the tracks reach the Pico's
+pins without crossing. The original bench harness used GPIO6-19 and 22 in
+keypad-pin order and keeps that through a local `config/keypad_matrix_config.h`.
 
 Treat this as a draft netlist, not a finished PCB design. Unknown front-panel
 pins must be measured before they are connected to Pico GPIO.
@@ -17,23 +19,23 @@ pins must be measured before they are connected to Pico GPIO.
 | `GPIO3` | Display video clock | `DISP_VCLK` |
 | `GPIO4` | Display horizontal sync | `DISP_HS` |
 | `GPIO5` | Display vertical sync | `DISP_VS` |
-| `GPIO6` | Keypad connector pin 5 | `KP_P05` |
-| `GPIO7` | Keypad connector pin 6 | `KP_P06` |
-| `GPIO8` | Keypad connector pin 7 | `KP_P07` |
-| `GPIO9` | Keypad connector pin 8 | `KP_P08` |
-| `GPIO10` | Keypad connector pin 9 | `KP_P09` |
-| `GPIO11` | Keypad connector pin 10 | `KP_P10` |
-| `GPIO12` | Keypad connector pin 11 | `KP_P11` |
-| `GPIO13` | Keypad connector pin 15 | `KP_P15` |
-| `GPIO14` | Keypad connector pin 16 | `KP_P16` |
-| `GPIO15` | Keypad connector pin 17 | `KP_P17` |
-| `GPIO16` | Keypad connector pin 18 | `KP_P18` |
-| `GPIO17` | Keypad connector pin 20 | `KP_P20` |
-| `GPIO18` | Keypad connector pin 21 | `KP_P21` |
+| `GPIO6` | Keypad connector pin 17 | `KP_P17` |
+| `GPIO7` | Keypad connector pin 16 | `KP_P16` |
+| `GPIO8` | Keypad connector pin 15 | `KP_P15` |
+| `GPIO9` | Keypad connector pin 11 | `KP_P11` |
+| `GPIO10` | Keypad connector pin 10 | `KP_P10` |
+| `GPIO11` | Keypad connector pin 9 | `KP_P09` |
+| `GPIO12` | Keypad connector pin 8 | `KP_P08` |
+| `GPIO13` | Keypad connector pin 7 | `KP_P07` |
+| `GPIO14` | Keypad connector pin 6 | `KP_P06` |
+| `GPIO15` | Keypad connector pin 5 | `KP_P05` |
+| `GPIO16` | Keypad connector pin 22 | `KP_P22` |
+| `GPIO17` | Keypad connector pin 21 | `KP_P21` |
+| `GPIO18` | Keypad connector pin 20 | `KP_P20` |
 | `GPIO19` | Keypad connector pin 19 | `KP_P19` |
 | `GPIO20` | Waveshare sensor HAT I2C0 SDA | `ENV_I2C0_SDA` |
 | `GPIO21` | Waveshare sensor HAT I2C0 SCL | `ENV_I2C0_SCL` |
-| `GPIO22` | Keypad connector pin 22 | `KP_P22` |
+| `GPIO22` | Keypad connector pin 18 | `KP_P18` |
 | `GPIO26` | Supply voltage sense (VIN / 11) | `VIN_SENSE` |
 | `GPIO27` | Lamp driver 1 | `LAMP1_ON` |
 | `GPIO28` | Lamp driver 2 | `LAMP2_ON` |
@@ -86,24 +88,24 @@ as GPIO-safe; the unidentified pins are tracked in #229.
 | 2 | `KP_P02_TBD` | No connect | Unknown non-matrix line |
 | 3 | `KP_P03_TBD` | No connect | Unknown non-matrix line |
 | 4 | `KP_P04_TBD` | No connect | Unknown non-matrix line |
-| 5 | `KP_P05` | `GPIO6` | Matrix drive line; `ALERT`, `TEST`, `BRT`, `DIM` group |
-| 6 | `KP_P06` | `GPIO7` | Matrix drive line; navigation row |
-| 7 | `KP_P07` | `GPIO8` | Matrix drive line; `A..F`, plus `R1` via pin 15 |
-| 8 | `KP_P08` | `GPIO9` | Matrix drive line; `G..L`, plus `R2` via pin 15 |
-| 9 | `KP_P09` | `GPIO10` | Matrix drive line; `M..R`, plus `R3` via pin 15 |
-| 10 | `KP_P10` | `GPIO11` | Matrix drive line; `S..X`, plus `R4` via pin 15 |
-| 11 | `KP_P11` | `GPIO12` | Matrix drive line; `Y`, `Z`, `T FUNC`, `.`, `0`, `SPC`, plus `R5` |
+| 5 | `KP_P05` | `GPIO15` | Matrix drive line; `ALERT`, `TEST`, `BRT`, `DIM` group |
+| 6 | `KP_P06` | `GPIO14` | Matrix drive line; navigation row |
+| 7 | `KP_P07` | `GPIO13` | Matrix drive line; `A..F`, plus `R1` via pin 15 |
+| 8 | `KP_P08` | `GPIO12` | Matrix drive line; `G..L`, plus `R2` via pin 15 |
+| 9 | `KP_P09` | `GPIO11` | Matrix drive line; `M..R`, plus `R3` via pin 15 |
+| 10 | `KP_P10` | `GPIO10` | Matrix drive line; `S..X`, plus `R4` via pin 15 |
+| 11 | `KP_P11` | `GPIO9` | Matrix drive line; `Y`, `Z`, `T FUNC`, `.`, `0`, `SPC`, plus `R5` |
 | 12 | `KP_P12_TBD` | No connect | Unknown non-matrix line |
 | 13 | `KP_P13_TBD` | No connect | Unknown non-matrix line |
 | 14 | `KP_P14_TBD` | No connect | Unknown non-matrix line; not currently wired in firmware |
-| 15 | `KP_P15` | `GPIO13` | Matrix sense line; right softkeys and `DIM` |
-| 16 | `KP_P16` | `GPIO14` | Matrix sense line; `BRT`, `CLR`, `F`, `L`, `R`, `X`, `SPC` |
-| 17 | `KP_P17` | `GPIO15` | Matrix sense line; `TEST`, `/`, `E`, `K`, `Q`, `W`, `0` |
-| 18 | `KP_P18` | `GPIO16` | Matrix sense line; right arrow, `D`, `J`, `P`, `V`, `.` |
+| 15 | `KP_P15` | `GPIO8` | Matrix sense line; right softkeys and `DIM` |
+| 16 | `KP_P16` | `GPIO7` | Matrix sense line; `BRT`, `CLR`, `F`, `L`, `R`, `X`, `SPC` |
+| 17 | `KP_P17` | `GPIO6` | Matrix sense line; `TEST`, `/`, `E`, `K`, `Q`, `W`, `0` |
+| 18 | `KP_P18` | `GPIO22` | Matrix sense line; right arrow, `D`, `J`, `P`, `V`, `.` |
 | 19 | `KP_P19` | `GPIO19` | Matrix sense line; left arrow, `C`, `I`, `O`, `U`, `T FUNC` |
-| 20 | `KP_P20` | `GPIO17` | Matrix sense line; `ALERT`, `BACK STEP`, `B`, `H`, `N`, `T`, `Z` |
-| 21 | `KP_P21` | `GPIO18` | Matrix sense line; `LTRS`, `A`, `G`, `M`, `S`, `Y` |
-| 22 | `KP_P22` | `GPIO22` | Matrix sense line; left softkeys `L1..L5` |
+| 20 | `KP_P20` | `GPIO18` | Matrix sense line; `ALERT`, `BACK STEP`, `B`, `H`, `N`, `T`, `Z` |
+| 21 | `KP_P21` | `GPIO17` | Matrix sense line; `LTRS`, `A`, `G`, `M`, `S`, `Y` |
+| 22 | `KP_P22` | `GPIO16` | Matrix sense line; left softkeys `L1..L5` |
 | 23 | `KP_P23_TBD` | No connect | Unknown non-matrix line |
 | 24 | `KP_P24_TBD` | No connect | Unknown non-matrix line |
 | 25 | `KP_P25_TBD` | No connect | Unknown non-matrix line |

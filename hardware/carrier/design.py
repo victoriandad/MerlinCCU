@@ -120,15 +120,19 @@ capacitor("C6", "100n", 50.8, 210.82, "VIN_SENSE", "GND")
 
 NOTES.append((223.52, 129.54, "PICO 2 W\nThe Waveshare environment board plugs into these sockets\n"
               "and the Pico plugs on top of it; both use I2C on GPIO20/21."))
+# Keypad connector pin -> Pico GPIO, as wired by the carrier. The firmware's
+# default table (src/core/input.cpp) and docs/schematic-pinout.md match it.
+# The order makes the tracks fan out without crossing: the ten pins on the
+# keypad header's left run down the Pico's left side to GPIO15 (lowest)
+# up to GPIO6, the five on its right down the right side to GPIO22 then
+# GPIO19, 18, 17, 16.
+KEYPAD_PIN_GPIO = {5: 15, 6: 14, 7: 13, 8: 12, 9: 11, 10: 10, 11: 9, 15: 8, 16: 7, 17: 6,
+                   18: 22, 19: 19, 20: 18, 21: 17, 22: 16}
 PICO = add("U1", "MCU_Module:RaspberryPi_Pico", "Pico 2 W + Waveshare sensor board",
            "Module:RaspberryPi_Pico_Common_THT", (279.4, 200.66),
            {"GPIO0": "DISP_ENABLE", "GPIO1": "DISP_LOWPOW", "GPIO2": "DISP_VID_MCU",
             "GPIO3": "DISP_VCLK_MCU", "GPIO4": "DISP_HS_MCU", "GPIO5": "DISP_VS_MCU",
-            "GPIO6": "KP05_MCU", "GPIO7": "KP06_MCU", "GPIO8": "KP07_MCU", "GPIO9": "KP08_MCU",
-            "GPIO10": "KP09_MCU", "GPIO11": "KP10_MCU", "GPIO12": "KP11_MCU",
-            "GPIO13": "KP15_MCU", "GPIO14": "KP16_MCU", "GPIO15": "KP17_MCU",
-            "GPIO16": "KP18_MCU", "GPIO17": "KP20_MCU", "GPIO18": "KP21_MCU",
-            "GPIO19": "KP19_MCU", "GPIO22": "KP22_MCU",
+            **{f"GPIO{gpio}": f"KP{pin:02d}_MCU" for pin, gpio in KEYPAD_PIN_GPIO.items()},
             "GPIO20": "I2C_SDA", "GPIO21": "I2C_SCL",
             "GPIO26_ADC0": "VIN_SENSE", "GPIO27_ADC1": "LAMP1_ON", "GPIO28_ADC2": "LAMP2_ON",
             "VSYS": "VSYS", "3V3": "+3V3", "GND": "GND", "AGND": "GND"},
@@ -180,8 +184,7 @@ resistor("R13", "100k", 482.6, 243.84, "DISP_LOWPOW", "GND")
 NOTES.append((25.4, 266.7, "KEYPAD (30-way 1.27 x 1.27 mm; cable to the TE 1-111196-9 at the keypad)\n"
               "Matrix lines per docs/schematic-pinout.md, each through 220R for protection.\n"
               "The unidentified pins go to J5 until #229 says what they are."))
-KEYPAD_GPIO = {5: 6, 6: 7, 7: 8, 8: 9, 9: 10, 10: 11, 11: 12, 15: 13, 16: 14, 17: 15,
-               18: 16, 19: 19, 20: 17, 21: 18, 22: 22}
+KEYPAD_GPIO = KEYPAD_PIN_GPIO
 SPARE_KEYPAD_PINS = (1, 2, 3, 4, 12, 13, 14, 23, 24, 25, 26, 27, 28, 29, 30)
 keypad_pins = {}
 for pin in range(1, 31):

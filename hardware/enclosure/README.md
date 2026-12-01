@@ -17,8 +17,8 @@ socket against the inside of the box's bottom wall.
 
 | Result | mm |
 | --- | --- |
-| Carrier position, from the panel's top-left seen from behind | x 14.5–129.5, y 178–248 |
-| Pico's lower end (air intake), across the bottom wall | x 22.5–46.5 |
+| Carrier position, from the panel's top-left seen from behind | x 9.5–134.5, y 176–248 |
+| Pico's lower end (air intake), across the bottom wall | x 48–71 |
 | Standoff height above the keypad's back | 7 |
 | Carrier board, behind the panel's front face | 27–28.6 |
 | Tallest part (Pico stack), behind the front face | 55.6 |

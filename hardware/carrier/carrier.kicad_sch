@@ -9304,7 +9304,7 @@
 		)
 		(uuid "20d2589d-c14a-5e03-b109-9266bdcfca1f")
 	)
-	(label "KP05_MCU"
+	(label "KP17_MCU"
 		(at 256.54 200.66 180)
 		(effects
 			(font
@@ -9314,7 +9314,7 @@
 		)
 		(uuid "599e0417-60f0-573a-9e72-04855f1ff091")
 	)
-	(label "KP06_MCU"
+	(label "KP16_MCU"
 		(at 256.54 203.2 180)
 		(effects
 			(font
@@ -9324,7 +9324,7 @@
 		)
 		(uuid "68ee471e-5bbd-538c-8149-48f41ca49ef2")
 	)
-	(label "KP07_MCU"
+	(label "KP15_MCU"
 		(at 256.54 205.74 180)
 		(effects
 			(font
@@ -9334,7 +9334,7 @@
 		)
 		(uuid "bf9768a0-892c-5e2f-9ee0-93aced5cee4b")
 	)
-	(label "KP08_MCU"
+	(label "KP11_MCU"
 		(at 256.54 208.28 180)
 		(effects
 			(font
@@ -9344,7 +9344,7 @@
 		)
 		(uuid "b7233a38-090b-513a-84eb-232faba1d1a3")
 	)
-	(label "KP09_MCU"
+	(label "KP10_MCU"
 		(at 256.54 210.82 180)
 		(effects
 			(font
@@ -9354,7 +9354,7 @@
 		)
 		(uuid "d456a1b6-9a76-51a1-ac8e-28338824c0dc")
 	)
-	(label "KP10_MCU"
+	(label "KP09_MCU"
 		(at 256.54 213.36 180)
 		(effects
 			(font
@@ -9364,7 +9364,7 @@
 		)
 		(uuid "fa6ca3f3-a424-5ede-b532-1fb335144485")
 	)
-	(label "KP11_MCU"
+	(label "KP08_MCU"
 		(at 256.54 215.9 180)
 		(effects
 			(font
@@ -9374,7 +9374,7 @@
 		)
 		(uuid "9b668776-84a5-5560-b581-a3b3f98a96f2")
 	)
-	(label "KP15_MCU"
+	(label "KP07_MCU"
 		(at 256.54 218.44 180)
 		(effects
 			(font
@@ -9384,7 +9384,7 @@
 		)
 		(uuid "ada939bf-c59b-5338-8c10-0cb96bbb6008")
 	)
-	(label "KP16_MCU"
+	(label "KP06_MCU"
 		(at 256.54 220.98 180)
 		(effects
 			(font
@@ -9394,7 +9394,7 @@
 		)
 		(uuid "df011b41-46e7-5f35-87a4-94012de61aec")
 	)
-	(label "KP17_MCU"
+	(label "KP05_MCU"
 		(at 256.54 223.52 180)
 		(effects
 			(font
@@ -9404,7 +9404,7 @@
 		)
 		(uuid "b6c61a4b-8fa9-5cf7-97f8-be33771e6c54")
 	)
-	(label "KP18_MCU"
+	(label "KP22_MCU"
 		(at 302.26 187.96 0)
 		(effects
 			(font
@@ -9414,7 +9414,7 @@
 		)
 		(uuid "668bd1e4-0eaa-5c3a-9209-efcfaadd65a6")
 	)
-	(label "KP20_MCU"
+	(label "KP21_MCU"
 		(at 302.26 190.5 0)
 		(effects
 			(font
@@ -9424,7 +9424,7 @@
 		)
 		(uuid "4e7f5cff-4150-5a38-9248-343c46b8fe15")
 	)
-	(label "KP21_MCU"
+	(label "KP20_MCU"
 		(at 302.26 193.04 0)
 		(effects
 			(font
@@ -9464,7 +9464,7 @@
 		)
 		(uuid "3a556f0a-2e45-5944-8f64-979e877254de")
 	)
-	(label "KP22_MCU"
+	(label "KP18_MCU"
 		(at 302.26 203.2 0)
 		(effects
 			(font

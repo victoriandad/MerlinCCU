@@ -103,7 +103,7 @@ board plugs into them and the Pico plugs on top, as on the bench. GPIO use:
 | 0 | Display on/off (`_ENABLE`) |
 | 1 | Display low-power mode (`_LOWPOW`) |
 | 2–5 | Display video: VID, VCLK, HS, VS |
-| 6–19, 22 | Keypad matrix |
+| 6–19, 22 | Keypad matrix, in the order of `docs/schematic-pinout.md` |
 | 20, 21 | I2C: the sensor board and the brightness control |
 | 26 | Supply voltage sense |
 | 27, 28 | Lamp drivers |
@@ -158,7 +158,7 @@ lamps need; fit the jumper only then.
 
 ### Test points
 
-A row of labelled pads right of the Pico, TP1–TP9: GND, VBUS, VIN, PDG
+A row of labelled pads along the bottom edge, TP1–TP9: GND, VBUS, VIN, PDG
 (`PD_GOOD_N`), V15, 5V, VSYS, 3V3, GND. The supplies are otherwise reachable
 only inside the shrouded display header or the Pico socket, and `PD_GOOD_N`
 nowhere else. The two GND pads are plated holes: solder in a loop of wire
@@ -187,13 +187,22 @@ on a GND loop throughout.
 
 ## The board
 
-Two layers, 115 × 70 mm, with an M3 hole in each corner, 4 mm in from each
+Two layers, 125 × 72 mm, with an M3 hole in each corner, 4 mm in from each
 edge. The board hangs upright behind the keypad (see `../enclosure`), so
-its top edge faces the display and the keypad's own connector: the two
-display connectors and the keypad header J4 sit there. The USB-C socket's
-mouth is flush with the bottom edge. Tracks keep 0.5 mm from every edge.
+its top edge faces the display and the keypad's own connector: the spare
+keypad pins J5, the keypad header J4 (right under the keypad's connector)
+and the display ribbon J2 sit there. The USB-C socket's mouth is flush with
+the bottom edge. Tracks keep 0.5 mm from every edge.
 
-The Pico stands upright at the left, USB end up, for airflow. Room air
+The layout follows the Pico's pinout. Its left pins (display, then keypad)
+face the connectors at top left; its right pins (keypad, I2C, supply sense,
+lamps, power) face the power section down the right edge. Every series
+resistor sits in a column beside the Pico pin it serves, and the keypad
+GPIOs are ordered (`design.KEYPAD_PIN_GPIO`) so the tracks fan out from J4
+to their pins without crossing. The firmware's default keypad table
+matches.
+
+The Pico stands upright in the middle, USB end up, for airflow. Room air
 enters at the bottom of the box and meets the Pico and sensor board end
 on; the socket rows run vertically, so the gaps between the carrier, the
 sensor board and the Pico act as chimneys. The sensor board's light sensor
