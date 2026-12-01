@@ -41,7 +41,7 @@ SES_FILE = HERE / "carrier.ses"
 # Board size: fits behind the keypad, below the display (enclosure fit
 # check). Wide enough for the Pico to stand upright between its resistor
 # columns, tall enough for it to clear the top-edge connectors.
-BOARD_WIDTH = 125.0
+BOARD_WIDTH = 111.0
 BOARD_HEIGHT = 72.0
 MOUNTING_INSET = 4.0  # M3 hole centres from each edge.
 EDGE_CLEARANCE = 0.5  # Ground pour keeps this far from the board edge.
@@ -79,7 +79,7 @@ POWER_NETS = ("GND", "VBUS", "VIN", "V15", "+5V", "VSYS", "LAMP_V", "LAMP1_N", "
 # chimney walls. The sensor board's light sensor, at the end opposite the
 # USB socket, faces the light coming in at the bottom. The warm parts sit to
 # the right, beside the intake rather than below it.
-PICO_X = 50.0
+PICO_X = 36.0
 PICO_Y = BOARD_HEIGHT - 0.5 - 26.97  # courtyard centre: lower end at the bottom edge
 PICO_ROW_OFFSET = 8.89  # each pin row from the Pico's centre line
 PICO_PIN1_OFFSET = 23.75  # pins 1 and 40 above the courtyard centre
@@ -124,12 +124,14 @@ def side_of(x: float) -> int:
 PLACEMENT: dict[str, tuple[float, float, float]] = {
     "U1": (PICO_X, PICO_Y, 0),
     # Top edge, under the panel's connectors (enclosure fit check): the
-    # spare keypad pins beside the keypad header, which sits right under
-    # the keypad's own connector, then the display ribbon.
-    "J5": (20.0, 5.0, 90),
-    "J4": (62.5, 4.5, 90),
-    "J2": (91.0, 7.0, 90),
-    "R6": (80.0, 14.5, 0),
+    # keypad header right under the keypad's own connector, then the
+    # display ribbon. The spare keypad pins stand upright at the left edge,
+    # outside the channel the keypad tracks run down, to keep the board
+    # narrow.
+    "J5": (7.0, 21.0, 0),
+    "J4": (55.5, 4.5, 90),
+    "J2": (82.0, 7.0, 90),
+    "R6": (66.0, 14.5, 0),
     # Display series resistors beside GPIO0 and GPIO2-5; R12 holds the
     # display on while the Pico boots.
     "R11": beside_gpio(0),
@@ -139,38 +141,38 @@ PLACEMENT: dict[str, tuple[float, float, float]] = {
     "R15": beside_gpio(20), "R16": beside_gpio(21),
     # Supply sense beside GPIO26.
     "R4": beside_gpio(26),
-    "R5": (75.0, pico_pin_y(31), 0),
-    "C6": (75.0, pico_pin_y(31) + 2.6, 0),
+    "R5": (61.0, pico_pin_y(31), 0),
+    "C6": (61.0, pico_pin_y(31) + 2.6, 0),
     # Lamp drivers beside GPIO27/28, their jumpers below.
-    "Q4": (78.0, pico_pin_y(34), 0),
-    "Q3": (78.0, pico_pin_y(32), 0),
-    "R18": (84.0, pico_pin_y(34), 0),
-    "R17": (84.0, pico_pin_y(32), 0),
-    "JP1": (80.0, 58.0, 90),
-    "J6": (80.0, 63.0, 90),
+    "Q4": (64.0, pico_pin_y(34), 0),
+    "Q3": (64.0, pico_pin_y(32), 0),
+    "R18": (70.0, pico_pin_y(34), 0),
+    "R17": (70.0, pico_pin_y(32), 0),
+    "JP1": (66.0, 58.0, 90),
+    "J6": (66.0, 63.0, 90),
     # Display J2 lead and the brightness pot, top right by the display ribbon.
-    "J3": (119.0, 19.0, 90),
-    "U4": (108.0, 17.0, 0),
-    "C7": (105.5, 22.5, 0),
-    "C8": (110.5, 22.5, 0),
-    "Q2": (100.0, 16.0, 0),
-    "R13": (100.0, 20.0, 0),
+    "J3": (105.0, 19.0, 90),
+    "U4": (94.0, 17.0, 0),
+    "C7": (91.5, 22.5, 0),
+    "C8": (96.5, 22.5, 0),
+    "Q2": (87.0, 16.0, 0),
+    "R13": (87.0, 20.0, 0),
     # Power, one column down the right edge from the 5 V regulator under the
     # display ribbon to the USB-C socket; J1 is placed by its own rule below.
-    "U3": (92.0, 27.0, 0),
-    "C4": (88.0, 34.0, 0),
-    "C5": (96.0, 34.0, 0),
-    "D1": (92.0, 38.0, 180),
-    "C3": (110.0, 30.0, 0),
-    "Q1": (110.0, 38.0, 0),
-    "R2": (106.0, 42.5, 0),
-    "R3": (114.0, 42.5, 0),
-    "U2": (106.0, 52.0, 0),
-    "C2": (99.0, 50.0, 0),
-    "R1": (99.0, 54.0, 0),
-    "C1": (117.0, 50.0, 0),
-    "F1": (117.0, 55.0, 0),
-    "D2": (117.0, 61.0, 0),
+    "U3": (78.0, 27.0, 0),
+    "C4": (74.0, 34.0, 0),
+    "C5": (82.0, 34.0, 0),
+    "D1": (78.0, 38.0, 180),
+    "C3": (96.0, 30.0, 0),
+    "Q1": (96.0, 38.0, 0),
+    "R2": (92.0, 42.5, 0),
+    "R3": (100.0, 42.5, 0),
+    "U2": (92.0, 52.0, 0),
+    "C2": (85.0, 50.0, 0),
+    "R1": (85.0, 54.0, 0),
+    "C1": (103.0, 50.0, 0),
+    "F1": (103.0, 55.0, 0),
+    "D2": (103.0, 61.0, 0),
 }
 # Keypad resistors R20-R34, each beside the GPIO it protects (design.py
 # numbers them in keypad-pin order).
@@ -184,7 +186,7 @@ SIDE_LABELS.update({"R5": 1, "C6": 1})
 # Test points in a row along the bottom between the Pico and the USB-C
 # socket, in design.TEST_POINTS order (a GND loop at each end), each
 # labelled with its net underneath.
-TEST_POINT_X = 72.0
+TEST_POINT_X = 58.0
 TEST_POINT_PITCH = 3.45
 TEST_POINT_Y = 67.5
 TEST_POINT_LABEL_Y = 70.2
@@ -195,7 +197,7 @@ for _index, (_ref, _net, _footprint) in enumerate(design.TEST_POINTS):
 
 # The USB-C socket's mouth sits flush with the bottom edge. Its footprint
 # origin is the body centre and the body runs 3.65 mm either side.
-USB_X = 107.0
+USB_X = 93.0
 USB_BODY_HALF_DEPTH = 3.65
 
 MOUNTING_HOLES = {
@@ -207,14 +209,16 @@ MOUNTING_HOLES = {
 
 SILKSCREEN = [
     # (text, x, y, size)
-    ("MerlinCCU carrier", 16.0, 66.0, 1.2),
-    ("DISPLAY J1", 91.0, 13.0, 1.0),
-    ("DISPLAY J2", 119.0, 27.5, 1.0),
-    ("KEYPAD", 62.5, 9.0, 1.0),
-    ("KEYPAD SPARE", 20.0, 10.2, 1.0),
-    ("LAMPS", 90.5, 57.5, 1.0),
-    ("1-2 5V  2-3 15V", 91.5, 59.5, 0.8),
-    ("USB-C PD 27W+", 107.0, 59.0, 1.0),
+    ("MerlinCCU", 7.0, 50.0, 1.0),
+    ("carrier", 7.0, 51.8, 1.0),
+    ("DISPLAY J1", 79.5, 13.0, 1.0),
+    ("DISPLAY J2", 105.0, 27.5, 1.0),
+    ("KEYPAD", 55.5, 9.0, 1.0),
+    ("KEYPAD", 7.0, 33.6, 0.8),
+    ("SPARE", 7.0, 35.0, 0.8),
+    ("LAMPS", 76.5, 57.5, 1.0),
+    ("1-2 5V  2-3 15V", 77.5, 59.5, 0.8),
+    ("USB-C PD 27W+", 93.0, 59.0, 1.0),
 ]
 SILKSCREEN += [(TEST_POINT_LABELS.get(_net, _net), TEST_POINT_X + _index * TEST_POINT_PITCH,
                 TEST_POINT_LABEL_Y, TEST_POINT_LABEL_SIZE)

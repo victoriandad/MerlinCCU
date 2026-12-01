@@ -187,11 +187,12 @@ on a GND loop throughout.
 
 ## The board
 
-Two layers, 125 × 72 mm, with an M3 hole in each corner, 4 mm in from each
+Two layers, 111 × 72 mm, with an M3 hole in each corner, 4 mm in from each
 edge. The board hangs upright behind the keypad (see `../enclosure`), so
-its top edge faces the display and the keypad's own connector: the spare
-keypad pins J5, the keypad header J4 (right under the keypad's connector)
-and the display ribbon J2 sit there. The USB-C socket's mouth is flush with
+its top edge faces the display and the keypad's own connector: the keypad
+header J4 (right under the keypad's connector) and the display ribbon J2
+sit there. The spare keypad pins J5 stand upright at the left edge, outside
+the channel the keypad tracks run down. The USB-C socket's mouth is flush with
 the bottom edge. Tracks keep 0.5 mm from every edge.
 
 The layout follows the Pico's pinout. Its left pins (display, then keypad)
