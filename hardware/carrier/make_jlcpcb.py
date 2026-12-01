@@ -46,10 +46,11 @@ JLC_ROTATION_OFFSETS = {
     "SSOP-": -90.0,
 }
 # Footprints whose JLCPCB model sits off its pads: name -> (x, y) mm to move,
-# in KiCad's frame (y down). The USB-C model sat about 1.1 mm towards the
-# board edge, its leads short of their pads; moved by eye in the preview.
+# in KiCad's frame (y down). The USB-C model sat about 1.4 mm towards the
+# board edge, its leads short of their pads; set by lining its locating pegs
+# up with their holes in the preview's bottom view.
 JLC_POSITION_OFFSETS = {
-    "USB_C_Receptacle_HRO_TYPE-C-31-M-12": (0.0, -1.1),
+    "USB_C_Receptacle_HRO_TYPE-C-31-M-12": (0.0, -1.4),
 }
 
 
