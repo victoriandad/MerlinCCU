@@ -38,9 +38,9 @@ BOARD_FILE = HERE / "carrier.kicad_pcb"
 DSN_FILE = HERE / "carrier.dsn"
 SES_FILE = HERE / "carrier.ses"
 
-# Board size: fits behind the keypad, below the display. Confirm against the
-# panel before ordering (#230).
-BOARD_WIDTH = 100.0
+# Board size: fits behind the keypad, below the display (enclosure fit
+# check). Wide enough for the Pico to stand upright beside the connectors.
+BOARD_WIDTH = 115.0
 BOARD_HEIGHT = 70.0
 MOUNTING_INSET = 4.0  # M3 hole centres from each edge.
 EDGE_CLEARANCE = 0.5  # Ground pour keeps this far from the board edge.
@@ -65,59 +65,64 @@ POWER_NETS = ("GND", "VBUS", "VIN", "V15", "+5V", "VSYS", "LAMP_V", "LAMP1_N", "
 # Where each footprint goes: courtyard centre (x, y) and rotation in degrees
 # (counter-clockwise, as KiCad shows it).
 PLACEMENT: dict[str, tuple[float, float, float]] = {
-    # Pico, USB end to the right. Pins 1-20 (GPIO0-15) along the top edge,
-    # pins 21-40 (GPIO16-28 and power) along the bottom.
-    "U1": (36.0, 32.0, -90),
-    "R15": (66.0, 41.0, 0),
-    "R16": (66.0, 44.0, 0),
+    # Pico upright at the left, USB end up. The board hangs on the wall, so
+    # air drawn in at the box's bottom meets the Pico/sensor-board stack end
+    # on and rises through the gaps between the boards, whose socket rows now
+    # run vertically like chimney walls. The sensor board's light sensor is
+    # at the end opposite the USB socket, so it faces the light coming in at
+    # the bottom too. Pins 1-20 run down the left side, 21-40 up the right.
+    "U1": (20.0, 42.5, 0),
+    "R15": (37.0, 30.0, 0),
+    "R16": (37.0, 33.0, 0),
     # Keypad ribbon, top middle: the keypad's own connector sits just above
     # this edge when the board is fitted behind the panel (enclosure fit
     # check), so the ribbon drops straight onto it.
-    "J4": (50.0, 4.5, 90),
+    "J4": (57.5, 4.5, 90),
     # Display J1 ribbon, top right, under the display's connectors.
-    "J2": (77.0, 7.0, 90),
-    "R7": (66.0, 16.0, 90), "R8": (69.2, 16.0, 90), "R9": (72.4, 16.0, 90),
-    "R10": (75.6, 16.0, 90), "R6": (78.8, 16.0, 90), "R11": (82.0, 16.0, 90),
-    "R12": (85.2, 16.0, 90),
-    # Display J2 lead, brightness and low power, top left.
+    "J2": (88.0, 7.0, 90),
+    "R7": (78.0, 16.0, 90), "R8": (81.2, 16.0, 90), "R9": (84.4, 16.0, 90),
+    "R10": (87.6, 16.0, 90), "R6": (90.8, 16.0, 90), "R11": (94.0, 16.0, 90),
+    "R12": (97.2, 16.0, 90),
+    # Display J2 lead, brightness and low power, top left above the Pico.
     "J3": (20.0, 5.5, 0),
-    "U4": (20.0, 16.0, 0),
-    "C7": (13.0, 16.0, 0),
-    "C8": (27.0, 16.0, 0),
     "Q2": (29.5, 6.0, 0),
     "R13": (29.5, 10.5, 0),
-    # Lamp drivers, bottom left.
-    "J6": (14.0, 64.0, 90),
-    "JP1": (14.0, 59.0, 90),
-    "Q3": (24.0, 58.0, 0),
-    "Q4": (30.0, 58.0, 0),
-    "R17": (24.0, 62.5, 0),
-    "R18": (30.0, 62.5, 0),
-    # 5 V regulator, 15 V switch, supply sense, right middle.
-    "U3": (78.0, 28.0, 0),
-    "C4": (74.0, 35.0, 0),
-    "C5": (82.0, 35.0, 0),
-    "D1": (78.0, 39.0, 180),
-    "C3": (92.0, 28.0, 0),
-    "Q1": (92.0, 36.0, 0),
-    "R2": (89.0, 40.5, 0),
-    "R3": (95.0, 40.5, 0),
-    "R4": (68.0, 50.0, 0),
-    "R5": (68.0, 53.0, 0),
-    "C6": (68.0, 56.0, 0),
+    "U4": (39.5, 6.0, 0),
+    "C7": (37.0, 11.5, 0),
+    "C8": (42.0, 11.5, 0),
+    # Lamp drivers, middle, right of the Pico.
+    "JP1": (44.0, 38.0, 90),
+    "J6": (44.0, 43.0, 90),
+    "Q3": (55.0, 38.0, 0),
+    "Q4": (61.0, 38.0, 0),
+    "R17": (55.0, 42.5, 0),
+    "R18": (61.0, 42.5, 0),
+    # 5 V regulator, 15 V switch, supply sense, right: the warm parts sit
+    # beside and above the Pico's air intake, never below it.
+    "U3": (93.0, 28.0, 0),
+    "C4": (89.0, 35.0, 0),
+    "C5": (97.0, 35.0, 0),
+    "D1": (93.0, 39.0, 180),
+    "C3": (107.0, 28.0, 0),
+    "Q1": (107.0, 36.0, 0),
+    "R2": (104.0, 40.5, 0),
+    "R3": (110.0, 40.5, 0),
+    "R4": (83.0, 50.0, 0),
+    "R5": (83.0, 53.0, 0),
+    "C6": (83.0, 56.0, 0),
     # Power in, bottom right; J1 is placed by its own rule below.
-    "U2": (80.0, 50.0, 0),
-    "C2": (74.0, 48.0, 0),
-    "R1": (74.0, 52.0, 0),
-    "C1": (90.0, 50.0, 0),
-    "F1": (90.0, 54.5, 0),
-    "D2": (90.0, 60.5, 0),
+    "U2": (95.0, 50.0, 0),
+    "C2": (89.0, 48.0, 0),
+    "R1": (89.0, 52.0, 0),
+    "C1": (105.0, 50.0, 0),
+    "F1": (105.0, 54.5, 0),
+    "D2": (105.0, 60.5, 0),
     # Keypad spare pins, bottom middle.
-    "J5": (45.0, 63.0, 90),
+    "J5": (57.0, 63.0, 90),
 }
 # Keypad resistors R20-R34 in two rows between the keypad header and the
-# Pico's GPIO0-15 edge.
-KEYPAD_RESISTOR_X = 38.8
+# test points, centred under J4.
+KEYPAD_RESISTOR_X = 46.3
 KEYPAD_RESISTOR_PITCH = 3.2
 KEYPAD_RESISTOR_ROWS = (12.5, 16.5)
 KEYPAD_RESISTORS_PER_ROW = 8
@@ -126,12 +131,12 @@ for _index in range(15):
     PLACEMENT[f"R{20 + _index}"] = (KEYPAD_RESISTOR_X + _column * KEYPAD_RESISTOR_PITCH,
                                     KEYPAD_RESISTOR_ROWS[_row], 90)
 
-# Test points in a row below the Pico, in design.TEST_POINTS order (a GND
-# loop at each end), each labelled with its net underneath.
-TEST_POINT_X = 30.0
+# Test points in a row below the keypad resistors, in design.TEST_POINTS
+# order (a GND loop at each end), each labelled with its net underneath.
+TEST_POINT_X = 40.0
 TEST_POINT_PITCH = 4.0
-TEST_POINT_Y = 49.0
-TEST_POINT_LABEL_Y = 51.8
+TEST_POINT_Y = 23.0
+TEST_POINT_LABEL_Y = 25.8
 TEST_POINT_LABEL_SIZE = 0.8  # The board's minimum silkscreen text height.
 TEST_POINT_LABELS = {"PD_GOOD_N": "PDG", "+5V": "5V", "+3V3": "3V3"}
 for _index, (_ref, _net, _footprint) in enumerate(design.TEST_POINTS):
@@ -139,7 +144,7 @@ for _index, (_ref, _net, _footprint) in enumerate(design.TEST_POINTS):
 
 # The USB-C socket's mouth sits flush with the bottom edge. Its footprint
 # origin is the body centre and the body runs 3.65 mm either side.
-USB_X = 80.0
+USB_X = 95.0
 USB_BODY_HALF_DEPTH = 3.65
 
 MOUNTING_HOLES = {
@@ -151,14 +156,14 @@ MOUNTING_HOLES = {
 
 SILKSCREEN = [
     # (text, x, y, size)
-    ("MerlinCCU carrier", 50.0, 67.5, 1.2),
-    ("DISPLAY J1", 77.0, 13.0, 1.0),
+    ("MerlinCCU carrier", 57.0, 68.0, 1.2),
+    ("DISPLAY J1", 88.0, 13.0, 1.0),
     ("DISPLAY J2", 20.0, 9.8, 1.0),
-    ("KEYPAD", 50.0, 9.0, 1.0),
-    ("KEYPAD SPARE", 45.0, 58.5, 1.0),
-    ("LAMPS", 14.0, 53.5, 1.0),
-    ("1-2 5V  2-3 15V", 14.0, 55.5, 0.8),
-    ("USB-C PD 27W+", 80.0, 59.5, 1.0),
+    ("KEYPAD", 57.5, 9.0, 1.0),
+    ("KEYPAD SPARE", 57.0, 58.5, 1.0),
+    ("LAMPS", 44.0, 47.0, 1.0),
+    ("1-2 5V  2-3 15V", 44.0, 48.8, 0.8),
+    ("USB-C PD 27W+", 95.0, 59.5, 1.0),
 ]
 SILKSCREEN += [(TEST_POINT_LABELS.get(_net, _net), TEST_POINT_X + _index * TEST_POINT_PITCH,
                 TEST_POINT_LABEL_Y, TEST_POINT_LABEL_SIZE)

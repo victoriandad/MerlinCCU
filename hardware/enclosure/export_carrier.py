@@ -6,8 +6,9 @@ Run with KiCad's Python:
 
 Writes into build/ (not committed):
 - carrier.step: the board with every fitted part's 3D model.
-- carrier-parts.json: each part's courtyard on the top side, so
-  carrier_mockup.py can tell which solid in the STEP belongs to which part.
+- carrier-parts.json: the board's size and mounting holes, and each part's
+  courtyard on the top side, so carrier_mockup.py can tell which solid in
+  the STEP belongs to which part.
 
 Coordinates in the JSON are KiCad's: millimetres from the board's top-left
 corner, y down.
@@ -24,7 +25,10 @@ import pcbnew
 
 HERE = Path(__file__).resolve().parent
 BUILD = HERE / "build"
-BOARD_FILE = HERE.parent / "carrier" / "carrier.kicad_pcb"
+CARRIER = HERE.parent / "carrier"
+BOARD_FILE = CARRIER / "carrier.kicad_pcb"
+sys.path.insert(0, str(CARRIER))
+import generate_board as layout  # noqa: E402  (the board's size and holes)
 KICAD_CLI = Path(r"C:\Program Files\KiCad\10.0\bin\kicad-cli.exe")
 
 
@@ -40,12 +44,12 @@ def main() -> int:
     subprocess.run([str(KICAD_CLI), "pcb", "export", "step", "--subst-models", "--no-dnp",
                     "-f", "-o", str(BUILD / "carrier.step"), str(BOARD_FILE)], check=True)
     board = pcbnew.LoadBoard(str(BOARD_FILE))
-    outline = board.GetBoardEdgesBoundingBox()
     parts = {fp.GetReference(): courtyard(fp) for fp in board.GetFootprints()
-             if not fp.GetReference().startswith("H")}
+             if fp.GetReference() not in layout.MOUNTING_HOLES}
     data = {
-        "board": [pcbnew.ToMM(v) for v in (outline.GetLeft(), outline.GetTop(),
-                                           outline.GetRight(), outline.GetBottom())],
+        "width": layout.BOARD_WIDTH,
+        "height": layout.BOARD_HEIGHT,
+        "holes": list(layout.MOUNTING_HOLES.values()),
         "thickness": pcbnew.ToMM(board.GetDesignSettings().GetBoardThickness()),
         "parts": parts,
     }

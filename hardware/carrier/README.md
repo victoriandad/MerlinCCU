@@ -158,7 +158,7 @@ lamps need; fit the jumper only then.
 
 ### Test points
 
-A row of labelled pads below the Pico, TP1–TP9: GND, VBUS, VIN, PDG
+A row of labelled pads right of the Pico, TP1–TP9: GND, VBUS, VIN, PDG
 (`PD_GOOD_N`), V15, 5V, VSYS, 3V3, GND. The supplies are otherwise reachable
 only inside the shrouded display header or the Pico socket, and `PD_GOOD_N`
 nowhere else. The two GND pads are plated holes: solder in a loop of wire
@@ -187,12 +187,19 @@ on a GND loop throughout.
 
 ## The board
 
-Two layers, 100 × 70 mm, with an M3 hole in each corner, 4 mm in from each
-edge. The board sits behind the keypad (see `../enclosure`), so its top edge
-faces the display and the keypad's own connector: the two display
-connectors and the keypad header J4 sit there. The spare keypad pins and
-the lamp drivers sit along the bottom, beside the USB-C socket, whose mouth
-is flush with the bottom edge. Tracks keep 0.5 mm from every edge. The Pico lies across the middle, its own USB
+Two layers, 115 × 70 mm, with an M3 hole in each corner, 4 mm in from each
+edge. The board hangs upright behind the keypad (see `../enclosure`), so
+its top edge faces the display and the keypad's own connector: the two
+display connectors and the keypad header J4 sit there. The USB-C socket's
+mouth is flush with the bottom edge. Tracks keep 0.5 mm from every edge.
+
+The Pico stands upright at the left, USB end up, for airflow. Room air
+enters at the bottom of the box and meets the Pico and sensor board end
+on; the socket rows run vertically, so the gaps between the carrier, the
+sensor board and the Pico act as chimneys. The sensor board's light sensor
+is at the bottom end, facing light from the bottom vent. The warm parts
+(the regulator U3, U2, Q1) sit to the right and above, so their heat rises
+away from the sensors rather than through them. The Pico lies across the middle, its own USB
 socket to the right and its antenna to the left, where the copper is kept
 clear. Power nets are 0.6 mm wide, signals 0.25 mm; both layers are
 otherwise filled with ground.

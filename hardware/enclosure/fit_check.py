@@ -61,14 +61,15 @@ DISPLAY_J2 = (104.0, 53.0, 109.0, 66.0)
 # USB-C socket's mouth) against the inside of the box's bottom wall so a
 # plug reaches it through the wall.
 BOX_WALL = 3.0
-CARRIER_WIDTH = 100.0
-CARRIER_HEIGHT = 70.0
+# The carrier as carrier_mockup.py left it: size, holes and part blocks.
+CARRIER = json.loads((BUILD / "carrier-blocks.json").read_text(encoding="utf-8"))
+CARRIER_WIDTH = CARRIER["width"]
+CARRIER_HEIGHT = CARRIER["height"]
 CARRIER_X = (PANEL_WIDTH - CARRIER_WIDTH) / 2.0
 CARRIER_Y = PANEL_HEIGHT - BOX_WALL - CARRIER_HEIGHT
 # Standoffs lift the board clear of its own pins, and of the keypad plug
 # if the board ends up over it.
 PIN_CLEARANCE = 2.0
-MOUNTING_INSET = 4.0
 
 # Test-print mount plate.
 PLATE_THICKNESS = 2.0
@@ -85,9 +86,7 @@ def box(x0: float, y0: float, x1: float, y1: float, z0: float, z1: float) -> Par
 
 
 def carrier_holes() -> list[tuple[float, float]]:
-    return [(CARRIER_X + x, CARRIER_Y + y)
-            for x in (MOUNTING_INSET, CARRIER_WIDTH - MOUNTING_INSET)
-            for y in (MOUNTING_INSET, CARRIER_HEIGHT - MOUNTING_INSET)]
+    return [(CARRIER_X + x, CARRIER_Y + y) for x, y in CARRIER["holes"]]
 
 
 def standoff_height(pins_below: float) -> float:
@@ -119,7 +118,7 @@ def mount_plate(carrier_z: float) -> Part.Shape:
 
 
 def main() -> None:
-    carrier = json.loads((BUILD / "carrier-blocks.json").read_text(encoding="utf-8"))
+    carrier = CARRIER
     standoff = standoff_height(carrier["pins_below"])
     carrier_z = KEYPAD[5] + standoff  # the board's underside
     board_top = carrier_z + carrier["thickness"]

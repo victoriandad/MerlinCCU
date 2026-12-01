@@ -17,7 +17,8 @@ socket against the inside of the box's bottom wall.
 
 | Result | mm |
 | --- | --- |
-| Carrier position, from the panel's top-left seen from behind | x 22–122, y 178–248 |
+| Carrier position, from the panel's top-left seen from behind | x 14.5–129.5, y 178–248 |
+| Pico's lower end (air intake), across the bottom wall | x 22.5–46.5 |
 | Standoff height above the keypad's back | 7 |
 | Carrier board, behind the panel's front face | 27–28.6 |
 | Tallest part (Pico stack), behind the front face | 55.6 |
@@ -95,4 +96,6 @@ After changing the carrier board or an allowance:
 ## Still to do
 
 - Confirm the photo measurements by test-fitting the prints.
-- Draw the box (two parts on a 220 mm bed) around them.
+- Draw the box (two parts on a 220 mm bed) around them, with a vent in the
+  bottom wall under the Pico's lower end and one at the top, so air rises
+  past the sensor board as a chimney (see the carrier README).
