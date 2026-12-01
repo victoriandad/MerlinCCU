@@ -53,6 +53,24 @@ The allowances are estimates and are named at the top of
 `carrier_mockup.py`, as are the Pico stack's sizes. Change them there and
 rebuild.
 
+## Rim gasket
+
+![Rim gasket](gasket.png)
+
+The box meets the panel's back along a rim. `gasket-top.stl` and
+`gasket-bottom.stl` print that rim alone, 3 mm thick and 4 mm wide (the box
+wall), so the outline and the six edge recesses can be checked against the
+real panel in a short print. The panel is taller than the 220 mm bed, so
+the rim comes in two halves that overlap in a half-lap across the middle;
+glue or clamp them. Both print flat, lap side down, without supports.
+
+Lay the panel face down and the gasket on its back. Check:
+
+- the outline and recesses line up with the panel's edge;
+- the rim sits flat on the bezel, clear of the display chassis 5 mm in.
+
+Outline sizes and recess positions are named at the top of `gasket.py`.
+
 ## How the files fit together
 
 | File | What it is |
@@ -61,7 +79,8 @@ rebuild.
 | `carrier_mockup.py` | FreeCAD: builds the mock-up from those and prints the heights. **Allowances live here.** |
 | `render_mockup.py` | FreeCAD: draws `carrier-mockup.png`. |
 | `fit_check.py` | FreeCAD: the panel's back, the carrier in place, the test plate, the clearances. **Panel measurements live here.** |
-| `carrier-mockup.*`, `fit-check.*`, `mount-plate.stl` | Generated. |
+| `gasket.py` | FreeCAD: the rim gasket halves and `gasket.png`. **Panel outline lives here.** |
+| `carrier-mockup.*`, `fit-check.*`, `mount-plate.stl`, `gasket*` | Generated. |
 
 After changing the carrier board or an allowance:
 
@@ -70,12 +89,10 @@ After changing the carrier board or an allowance:
 & 'C:\Program Files\FreeCAD 1.1\bin\freecadcmd.exe' carrier_mockup.py
 & 'C:\Program Files\FreeCAD 1.1\bin\freecadcmd.exe' render_mockup.py
 & 'C:\Program Files\FreeCAD 1.1\bin\freecadcmd.exe' fit_check.py
+& 'C:\Program Files\FreeCAD 1.1\bin\freecadcmd.exe' gasket.py
 ```
 
 ## Still to do
 
 - Confirm the photo measurements by test-fitting the prints.
-- The keypad ribbon: the keypad's connector sits above the carrier, but J4
-  is at the carrier's bottom edge, so the ribbon must pass beside or over
-  the board. Moving J4 to the carrier's top edge would shorten it.
 - Draw the box (two parts on a 220 mm bed) around them.
