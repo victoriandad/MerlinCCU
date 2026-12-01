@@ -177,10 +177,13 @@ sockets (about 25 mm), then the RECOM regulator U3 (about 10 mm).
    `carrier-cpl.csv`.
 3. Check every part shows as matched and in stock. Each line's LCSC number is
    in `design.LCSC_PARTS`; swap any that are out of stock there and rerun.
-4. In the placement preview, check each part's pin 1 and orientation. KiCad
-   and JLCPCB disagree on the zero angle of some footprints (often SOT-23,
-   SOIC/TSSOP, diodes and electrolytics), and the through-hole connectors'
-   origins are pin 1, not the centre. Rotate any that look wrong there.
+4. In the placement preview, check each part's pin 1 and orientation, and in
+   the bottom view that through-hole legs come through their holes. KiCad and
+   JLCPCB disagree on the zero angle of some footprints and on where
+   through-hole parts are measured from; `make_jlcpcb.py` corrects those found
+   on this board (`JLC_ROTATION_OFFSETS`). Add to it if a new part looks wrong.
+   The 3D view's perspective can make parts look shifted; the bottom view and
+   the 2D view are the reliable checks.
 5. Through-hole parts (J2–J6, JP1, U3) can be fitted by JLCPCB at extra cost,
    or left out and soldered by hand.
 

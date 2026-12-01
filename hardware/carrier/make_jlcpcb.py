@@ -36,6 +36,16 @@ KICAD_CLI = Path(r"C:\Program Files\KiCad\10.0\bin\kicad-cli.exe")
 GERBER_LAYERS = ("F.Cu,B.Cu,F.Paste,B.Paste,F.Silkscreen,B.Silkscreen,"
                  "F.Mask,B.Mask,Edge.Cuts")
 
+# Footprints whose JLCPCB model sits differently from KiCad's, checked in
+# JLCPCB's placement preview: name prefix -> degrees to add.
+JLC_ROTATION_OFFSETS = {
+    "PinHeader_": -90.0,
+    "IDC-Header_": -90.0,
+    "SOT-23": 180.0,
+    "TSSOP-": -90.0,
+    "SSOP-": -90.0,
+}
+
 
 def assembled_parts() -> list[design.Part]:
     """Parts JLCPCB fits; stops if any of them lacks an LCSC number."""
@@ -49,19 +59,45 @@ def assembled_parts() -> list[design.Part]:
 
 
 def write_bom(parts: list[design.Part]) -> None:
-    groups: dict[tuple[str, str, str], list[str]] = {}
+    """One line per LCSC part, so parts sharing a number share a line."""
+    groups: dict[tuple[str, str], list[design.Part]] = {}
     for part in parts:
-        key = (part.value, part.footprint.split(":")[1], part.fields["LCSC"])
-        groups.setdefault(key, []).append(part.ref)
+        key = (part.footprint.split(":")[1], part.fields["LCSC"])
+        groups.setdefault(key, []).append(part)
     with open(OUT / "carrier-bom.csv", "w", newline="", encoding="utf-8") as handle:
         writer = csv.writer(handle)
         writer.writerow(["Comment", "Designator", "Footprint", "LCSC Part #"])
-        for (value, footprint, lcsc), refs in sorted(groups.items(), key=lambda g: g[1][0]):
-            writer.writerow([value, ",".join(refs), footprint, lcsc])
+        for (footprint, lcsc), group in sorted(groups.items(), key=lambda g: g[1][0].ref):
+            writer.writerow([group[0].value, ",".join(p.ref for p in group), footprint, lcsc])
+
+
+def pad_centre(footprint: pcbnew.FOOTPRINT) -> pcbnew.VECTOR2I:
+    """Centre of the footprint's pads, which is where JLCPCB centres its model."""
+    box = pcbnew.BOX2I()
+    for pad in footprint.Pads():
+        box.Merge(pad.GetBoundingBox())
+    return box.GetCenter()
+
+
+def footprint_name(footprint: pcbnew.FOOTPRINT) -> str:
+    return footprint.GetFPID().GetLibItemName().wx_str()
+
+
+def rotation_offset(footprint: pcbnew.FOOTPRINT) -> float:
+    name = footprint_name(footprint)
+    return next((offset for prefix, offset in JLC_ROTATION_OFFSETS.items()
+                 if name.startswith(prefix)), 0.0)
 
 
 def write_cpl(parts: list[design.Part]) -> None:
-    """Placement in the Gerbers' frame: millimetres, y up (KiCad's y negated)."""
+    """Placement in the Gerbers' frame: millimetres, y up (KiCad's y negated).
+
+    JLCPCB's models do not always share KiCad's zero angle (pin headers lie
+    flat rather than upright, SOT-23 faces the other way, TSSOP/SSOP are a
+    quarter turn round), so JLC_ROTATION_OFFSETS corrects them. KiCad's
+    through-hole parts also have their origin at pin 1 where JLCPCB's models
+    are centred on their pins, so those are given their pad centre.
+    """
     board = pcbnew.LoadBoard(str(BOARD_FILE))
     wanted = {p.ref for p in parts}
     with open(OUT / "carrier-cpl.csv", "w", newline="", encoding="utf-8") as handle:
@@ -71,7 +107,9 @@ def write_cpl(parts: list[design.Part]) -> None:
             if footprint.GetReference() not in wanted:
                 continue
             position = footprint.GetPosition()
-            rotation = footprint.GetOrientationDegrees() % 360
+            rotation = (footprint.GetOrientationDegrees() + rotation_offset(footprint)) % 360
+            if footprint.GetAttributes() & pcbnew.FP_THROUGH_HOLE:
+                position = pad_centre(footprint)
             writer.writerow([footprint.GetReference(),
                              f"{pcbnew.ToMM(position.x):.3f}",
                              f"{-pcbnew.ToMM(position.y):.3f}",

@@ -8126,7 +8126,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C72477"
+		(property "LCSC" "C970685"
 			(at 226.06 81.28 0)
 			(hide yes)
 			(effects
@@ -8886,7 +8886,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C14663"
+		(property "LCSC" "C1591"
 			(at 50.8 210.82 0)
 			(hide yes)
 			(effects
@@ -10867,7 +10867,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C14663"
+		(property "LCSC" "C1591"
 			(at 414.02 228.6 0)
 			(hide yes)
 			(effects
@@ -10963,7 +10963,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C14663"
+		(property "LCSC" "C1591"
 			(at 414.02 238.76 0)
 			(hide yes)
 			(effects
