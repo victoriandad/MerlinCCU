@@ -14,7 +14,8 @@ shows the space a part claims, not its shape.
 Writes into the committed files beside this script:
 - carrier-mockup.stl: to print, board side down.
 - carrier-mockup.step: the same, for the enclosure model.
-and prints the heights that set the box depth.
+and build/carrier-blocks.json for fit_check.py, and prints the heights that
+set the box depth.
 """
 
 from __future__ import annotations
@@ -40,11 +41,11 @@ MOUNTING_HOLE_DIAMETER = 3.2  # M3 clearance.
 MIN_PRINTED_HEIGHT = 1.2
 
 # Heights above the board's top face, mm, for space the 3D models do not
-# show. The Pico stack is the carrier's sockets (8.5), the sensor board
-# (1.6), its own sockets (8.5), the Pico (1.0) and the Pico's USB socket
-# and parts (about 3), rounded up. The Pico itself is 51 x 21 mm, inside
-# the socket courtyard.
-PICO_STACK_HEIGHT = 25.0
+# show. The Pico stack is the carrier's sockets (8.5) plus the sensor board
+# and Pico as photographed on 2026-11-30: the Pico's tallest part stands
+# about 17 mm above the sensor board, which is 1.6 mm thick. The Pico
+# itself is 51 x 21 mm, inside the socket courtyard.
+PICO_STACK_HEIGHT = 27.0
 # A mated plug and the room its cable needs to bend away, above the top of
 # the header it plugs into.
 CABLE_ALLOWANCE = {
@@ -123,6 +124,10 @@ def main() -> None:
     mockup = mockup.removeSplitter()
 
     mockup.exportStep(str(HERE / "carrier-mockup.step"))
+    printed = {ref: block for ref, block in blocks.items() if block[4] >= MIN_PRINTED_HEIGHT}
+    (BUILD / "carrier-blocks.json").write_text(
+        json.dumps({"thickness": thickness, "pins_below": deepest, "blocks": printed}, indent=1),
+        encoding="utf-8")
     mesh = Mesh.Mesh()
     mesh.addFacets(mockup.tessellate(0.05))
     mesh.write(str(HERE / "carrier-mockup.stl"))
