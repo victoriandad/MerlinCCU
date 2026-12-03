@@ -177,6 +177,12 @@ panel.
 | Page | select | `home`, `weather`, `calendar`, `status`, `alerts`, `shares`, `pinter`, `local_conditions` |
 | Message | notify | text for the alert list; empty text clears it |
 | Message state | sensor | `none`, `active`, `acknowledged` (accepted on the panel) |
+| Web config | select | `disabled`, `enabled`: the panel's own web page and preview (REMOTE CONFIG) |
+
+**Web config** is the way back when the panel's web page has been turned off
+and nobody can reach its keys: set it to `enabled`. The web preview cannot
+turn the page off, since that would cut the preview off mid-click; only the
+panel's own REMOTE CONFIG key, the web page's checkbox, or this entity can.
 
 A message can also carry a title (up to 20 characters, shown in the alert
 list) and a severity (`message`, `warning` or `alert`) by publishing JSON

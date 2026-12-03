@@ -932,6 +932,13 @@ bool apply_mqtt_command(const mqtt_commands::Command& command)
         g_user_activity_requested = true;
         break;
     }
+    case Target::WebConfig:
+        // Saved like the panel's REMOTE CONFIG key, so it survives a restart.
+        if ((command.value != 0U) != config_manager::settings().remote_config_enabled)
+        {
+            (void)settings_controller::toggle_remote_config_enabled();
+        }
+        break;
     case Target::Count:
         return false;
     }

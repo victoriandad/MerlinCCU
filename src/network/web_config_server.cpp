@@ -3435,6 +3435,20 @@ bool handle_button_post(const char* body, char* message, size_t message_size)
         return false;
     }
 
+    // The preview runs on this page's own server, so turning REMOTE CONFIG off
+    // from it would cut the preview off mid-click with no way back from the
+    // browser. That key works only on the panel itself; HA's Web config
+    // control can also turn the page on again.
+    const auto key_index = static_cast<size_t>(id);
+    if (type == ButtonEventType::Pressed && key_index < static_cast<size_t>(SoftKeyId::Count) &&
+        console_controller::state().softkeys[key_index].route == SoftKeyRoute::ToggleRemoteConfig &&
+        config_manager::settings().remote_config_enabled)
+    {
+        std::snprintf(message, message_size,
+                      "REMOTE CONFIG can only be turned off on the panel itself.");
+        return true;
+    }
+
     const ButtonEvent event = {id, type};
     input::handle_button_event(event);
     if (type == ButtonEventType::Pressed)

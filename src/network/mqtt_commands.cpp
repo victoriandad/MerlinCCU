@@ -21,12 +21,14 @@ constexpr std::array<TargetInfo, static_cast<size_t>(Target::Count)> kTargets = 
     {"display", "Display", "select", "mdi:monitor"},
     {"page", "Page", "select", "mdi:page-next-outline"},
     {"message", "Message", "notify", "mdi:message-alert"},
+    {"web_config", "Web config", "select", "mdi:web"},
 }};
 
 constexpr std::array<const char*, 5> kLampOptions = {"auto", "off", "on", "flash_slow",
                                                      "flash_fast"};
 constexpr std::array<const char*, 4> kBrightnessOptions = {"off", "low", "medium", "high"};
 constexpr std::array<const char*, 2> kDisplayOptions = {"awake", "screen_saver"};
+constexpr std::array<const char*, 2> kWebConfigOptions = {"disabled", "enabled"};
 
 /// @brief Pages HA can open, in option order.
 struct PageOption
@@ -179,6 +181,8 @@ const char* options_json(Target target)
     case Target::Page:
         return "[\"home\",\"weather\",\"calendar\",\"status\",\"alerts\",\"shares\",\"pinter\","
                "\"local_conditions\"]";
+    case Target::WebConfig:
+        return "[\"disabled\",\"enabled\"]";
     case Target::Message:
     case Target::Count:
         break;
@@ -200,6 +204,8 @@ const char* option_name(Target target, uint8_t value)
         return value < kDisplayOptions.size() ? kDisplayOptions[value] : nullptr;
     case Target::Page:
         return value < kPageOptions.size() ? kPageOptions[value].name : nullptr;
+    case Target::WebConfig:
+        return value < kWebConfigOptions.size() ? kWebConfigOptions[value] : nullptr;
     case Target::Message:
     case Target::Count:
         break;
@@ -278,6 +284,9 @@ std::optional<Command> parse(Target target, std::string_view payload)
                 value = static_cast<uint8_t>(i);
             }
         }
+        break;
+    case Target::WebConfig:
+        value = find_option(kWebConfigOptions, name);
         break;
     case Target::Message:
     case Target::Count:

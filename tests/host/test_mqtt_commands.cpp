@@ -4,6 +4,7 @@
 #include <string>
 
 #include "alert_controller.h"
+#include "config_manager.h"
 #include "console_controller.h"
 #include "test_framework.h"
 
@@ -164,4 +165,33 @@ HOST_TEST(mqtt_commands_drive_lamps_pages_and_messages)
 
     auto home = mqtt_commands::parse(Target::Page, "home");
     (void)console_controller::apply_mqtt_command(*home);
+}
+
+HOST_TEST(mqtt_web_config_turns_the_panels_web_page_on_and_off)
+{
+    // HA's way back in when the panel's REMOTE CONFIG was turned off and
+    // nobody can reach its keys.
+    EXPECT_TRUE(mqtt_commands::target_for_topic("merlinccu/28cdc11a896c/web_config/set", kPrefix) ==
+                Target::WebConfig);
+    EXPECT_FALSE(mqtt_commands::parse(Target::WebConfig, "on").has_value());
+    console_controller::init();
+    const bool saved = config_manager::settings().remote_config_enabled;
+
+    auto off = mqtt_commands::parse(Target::WebConfig, "disabled");
+    EXPECT_TRUE(off.has_value());
+    (void)console_controller::apply_mqtt_command(*off);
+    EXPECT_FALSE(config_manager::settings().remote_config_enabled);
+
+    auto on = mqtt_commands::parse(Target::WebConfig, "enabled");
+    (void)console_controller::apply_mqtt_command(*on);
+    EXPECT_TRUE(config_manager::settings().remote_config_enabled);
+    // Already on: nothing changes.
+    (void)console_controller::apply_mqtt_command(*on);
+    EXPECT_TRUE(config_manager::settings().remote_config_enabled);
+    EXPECT_TRUE(std::string(mqtt_commands::option_name(Target::WebConfig, 1U)) == "enabled");
+
+    if (!saved)
+    {
+        (void)console_controller::apply_mqtt_command(*off);
+    }
 }
