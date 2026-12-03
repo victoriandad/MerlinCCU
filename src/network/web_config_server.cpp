@@ -69,12 +69,19 @@ constexpr u16_t kTcpWriteChunkMax = 1024;
 // tcp_poll callback today. kSessionIdleTimeoutMs bounds that with an
 // app-level watchdog well below lwIP's own timeout, so one stalled preview
 // poll can't block every other request for tens of seconds.
-// 1.2s rather than something looser: last_activity is refreshed on every
-// real recv/send progress (see on_recv/send_pending_response), not just on
-// connect, so this only fires for a session making truly zero progress --
-// a merely slow-but-advancing transfer over Wi-Fi keeps resetting the clock
-// and is never falsely aborted.
+// last_activity is refreshed on every real recv/send progress (see
+// on_recv/send_pending_response), so this only fires for a session making no
+// progress. While the request is arriving the limit stays short, so a client
+// that never finishes its request frees the slot quickly.
 constexpr uint32_t kSessionIdleTimeoutMs = 1200U;
+// Once a reply is being sent, progress waits on the client's ACKs. On a weak
+// Wi-Fi link one lost segment waits a full lwIP retransmission timeout (about
+// 1-3 s) before it is resent, so the 1.2 s limit cut larger pages (the home
+// page, the preview) off part-way. A firmware upload waits on the sender's
+// retransmissions the same way, so it gets the longer limit too. Preview
+// frames are not held up by this: a new connection still pre-empts a
+// low-priority reply (on_accept).
+constexpr uint32_t kResponseIdleTimeoutMs = 8000U;
 // tcp_poll's interval is in units of lwIP's coarse TCP timer (~500 ms), not
 // milliseconds directly; 1 is the finest granularity available without
 // changing lwIP's own TCP_SLOW_INTERVAL.
@@ -113,7 +120,8 @@ struct WebSession
     bool close_pending;
     bool low_priority_response;
     // Updated on accept and on any recv/send progress; on_poll aborts the
-    // session once this is older than kSessionIdleTimeoutMs.
+    // session once this is older than kSessionIdleTimeoutMs, or
+    // kResponseIdleTimeoutMs while a reply is being sent.
     absolute_time_t last_activity;
     // Firmware upload (#154): once a `POST /api/ota` request's headers pass,
     // the body bypasses `request` parsing. Received pbufs wait in ota_held,
@@ -4187,8 +4195,11 @@ err_t on_poll(void* arg, tcp_pcb* pcb)
         return ERR_OK;
     }
 
+    const uint32_t timeout_ms = (session->response_len > 0U || session->ota_upload)
+                                    ? kResponseIdleTimeoutMs
+                                    : kSessionIdleTimeoutMs;
     const int64_t idle_us = absolute_time_diff_us(session->last_activity, get_absolute_time());
-    if (idle_us < static_cast<int64_t>(kSessionIdleTimeoutMs) * 1000)
+    if (idle_us < static_cast<int64_t>(timeout_ms) * 1000)
     {
         return ERR_OK;
     }
