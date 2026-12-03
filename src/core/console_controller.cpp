@@ -355,7 +355,7 @@ void update_softkeys_from_state()
 {
     alert_controller::sync(g_console_state);
 
-    if (g_console_state.active_page != MenuPage::Pinter)
+    if (g_console_state.active_page != MenuPage::PinterStage)
     {
         g_console_state.pinter_reset_confirming = false;
     }
@@ -542,10 +542,19 @@ bool apply_softkey_route(SoftKeyRoute route, uint8_t slot)
     case SoftKeyRoute::ConfirmPinterReset:
         g_console_state.pinter_reset_confirming = false;
         (void)pinter_controller::reset_selected(g_console_state);
+        // An Idle vessel has no stage to change: back to the Pinter page.
+        g_console_state.active_page = MenuPage::Pinter;
         return true;
     case SoftKeyRoute::CancelPinterReset:
         g_console_state.pinter_reset_confirming = false;
         return true;
+    case SoftKeyRoute::SetPinterStage:
+        if (slot > static_cast<uint8_t>(PinterState::Consumed))
+        {
+            return false;
+        }
+        return pinter_controller::set_selected_stage(g_console_state,
+                                                     static_cast<PinterState>(slot));
     case SoftKeyRoute::RequestClearWebPin:
         if (!config_manager::settings().web_pin_set)
         {

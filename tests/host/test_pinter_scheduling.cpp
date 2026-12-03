@@ -303,3 +303,100 @@ HOST_TEST(nudge_current_stage_days_will_not_overflow_the_uint8_storage_range)
     EXPECT_FALSE(pinter_scheduling::nudge_current_stage_days(brewing, 1));
     EXPECT_EQ(brewing.planned_brewing_days, 255U);
 }
+
+namespace
+{
+
+/// @brief A vessel pressed on from cold crash into conditioning (#236).
+PinterStatus conditioning_after_cold_crash()
+{
+    PinterStatus pinter = {};
+    pinter.state = PinterState::Conditioning;
+    pinter.brew_start_day = 100U;
+    pinter.cold_crash_start_day = 108U;
+    pinter.conditioning_start_day = 109U;
+    pinter.planned_brewing_days = 8U;
+    pinter.planned_cold_crash_days = 1U;
+    pinter.planned_conditioning_days = 5U;
+    pinter.cold_crash_used = true;
+    return pinter;
+}
+
+} // namespace
+
+HOST_TEST(set_stage_back_one_keeps_the_stage_date_and_clears_later_ones)
+{
+    PinterStatus pinter = conditioning_after_cold_crash();
+    EXPECT_TRUE(pinter_scheduling::set_stage(pinter, PinterState::ColdCrash, 110U, 0U, 1U));
+    EXPECT_TRUE(pinter.state == PinterState::ColdCrash);
+    EXPECT_EQ(pinter.cold_crash_start_day, 108U);
+    EXPECT_EQ(pinter.conditioning_start_day, 0U);
+    EXPECT_TRUE(pinter.cold_crash_used);
+    EXPECT_EQ(pinter.brew_start_day, 100U);
+}
+
+HOST_TEST(set_stage_back_to_brewing_offers_the_cold_crash_again)
+{
+    PinterStatus pinter = conditioning_after_cold_crash();
+    EXPECT_TRUE(pinter_scheduling::set_stage(pinter, PinterState::Brewing, 110U, 0U, 1U));
+    EXPECT_TRUE(pinter.state == PinterState::Brewing);
+    EXPECT_EQ(pinter.brew_start_day, 100U);
+    EXPECT_EQ(pinter.cold_crash_start_day, 0U);
+    EXPECT_FALSE(pinter.cold_crash_used);
+    EXPECT_TRUE(pinter_scheduling::has_pending_cold_crash(pinter));
+}
+
+HOST_TEST(set_stage_ahead_starts_the_stage_today)
+{
+    PinterStatus pinter = {};
+    pinter.state = PinterState::Brewing;
+    pinter.brew_start_day = 100U;
+    EXPECT_TRUE(pinter_scheduling::set_stage(pinter, PinterState::Ready, 110U, 1U, 0U));
+    EXPECT_TRUE(pinter.state == PinterState::Ready);
+    EXPECT_EQ(pinter.ready_day, 110U);
+}
+
+HOST_TEST(set_stage_to_cold_crash_plans_at_least_a_day)
+{
+    PinterStatus pinter = {};
+    pinter.state = PinterState::Brewing;
+    pinter.brew_start_day = 100U;
+    EXPECT_TRUE(pinter_scheduling::set_stage(pinter, PinterState::ColdCrash, 110U, 1U, 0U));
+    EXPECT_EQ(pinter.cold_crash_start_day, 110U);
+    EXPECT_EQ(pinter.planned_cold_crash_days, 1U);
+    EXPECT_TRUE(pinter.cold_crash_used);
+}
+
+HOST_TEST(set_stage_respects_the_fridge_and_the_docks)
+{
+    PinterStatus brewing = {};
+    brewing.state = PinterState::Brewing;
+    EXPECT_TRUE(pinter_scheduling::stage_block(brewing, PinterState::Conditioning, 1U,
+                                               kPinterFridgeCapacity) ==
+                pinter_scheduling::StageBlock::FridgeFull);
+    EXPECT_FALSE(pinter_scheduling::set_stage(brewing, PinterState::Conditioning, 110U, 1U,
+                                              kPinterFridgeCapacity));
+    EXPECT_TRUE(brewing.state == PinterState::Brewing);
+
+    // Already in the fridge: moving between its stages needs no more room.
+    PinterStatus conditioning = conditioning_after_cold_crash();
+    EXPECT_TRUE(pinter_scheduling::set_stage(conditioning, PinterState::Ready, 110U, 0U,
+                                             kPinterFridgeCapacity));
+
+    PinterStatus crashing = conditioning_after_cold_crash();
+    crashing.state = PinterState::ColdCrash;
+    EXPECT_TRUE(pinter_scheduling::stage_block(crashing, PinterState::Brewing,
+                                               kPinterBrewDockCapacity, 0U) ==
+                pinter_scheduling::StageBlock::DockFull);
+}
+
+HOST_TEST(set_stage_refuses_idle_the_same_stage_and_unsettable_stages)
+{
+    PinterStatus idle = {};
+    EXPECT_FALSE(pinter_scheduling::set_stage(idle, PinterState::Brewing, 110U, 0U, 0U));
+    PinterStatus pinter = conditioning_after_cold_crash();
+    EXPECT_FALSE(pinter_scheduling::set_stage(pinter, PinterState::Conditioning, 110U, 0U, 1U));
+    EXPECT_FALSE(pinter_scheduling::set_stage(pinter, PinterState::Idle, 110U, 0U, 1U));
+    EXPECT_FALSE(pinter_scheduling::set_stage(pinter, PinterState::Consumed, 110U, 0U, 1U));
+    EXPECT_EQ(pinter.conditioning_start_day, 109U);
+}

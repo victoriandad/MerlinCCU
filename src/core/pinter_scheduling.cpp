@@ -1,5 +1,6 @@
 #include "pinter_scheduling.h"
 
+#include <algorithm>
 #include <limits>
 
 namespace pinter_scheduling
@@ -248,6 +249,78 @@ bool nudge_current_stage_days(PinterStatus& pinter, int delta)
     }
 
     *planned_days = static_cast<uint8_t>(next_value);
+    return true;
+}
+
+StageBlock stage_block(const PinterStatus& pinter, PinterState target, uint8_t dock_count,
+                       uint8_t fridge_count)
+{
+    const bool settable_target = target == PinterState::Brewing ||
+                                 target == PinterState::ColdCrash ||
+                                 target == PinterState::Conditioning ||
+                                 target == PinterState::Ready;
+    if (!settable_target || pinter.state == PinterState::Idle || pinter.state == target)
+    {
+        return StageBlock::NotAllowed;
+    }
+    if (uses_fridge(target) && !uses_fridge(pinter.state) &&
+        fridge_count >= kPinterFridgeCapacity)
+    {
+        return StageBlock::FridgeFull;
+    }
+    if (target == PinterState::Brewing && dock_count >= kPinterBrewDockCapacity)
+    {
+        return StageBlock::DockFull;
+    }
+    return StageBlock::None;
+}
+
+bool set_stage(PinterStatus& pinter, PinterState target, uint32_t today_epoch_day,
+               uint8_t dock_count, uint8_t fridge_count)
+{
+    if (stage_block(pinter, target, dock_count, fridge_count) != StageBlock::None)
+    {
+        return false;
+    }
+
+    // A stage keeps the date it was first reached; one never reached starts
+    // today.
+    const auto keep_or_today = [today_epoch_day](uint32_t& day)
+    {
+        if (day == 0U)
+        {
+            day = today_epoch_day;
+        }
+    };
+
+    switch (target)
+    {
+    case PinterState::Brewing:
+        keep_or_today(pinter.brew_start_day);
+        pinter.cold_crash_start_day = 0U;
+        pinter.conditioning_start_day = 0U;
+        pinter.ready_day = 0U;
+        pinter.cold_crash_used = false;
+        break;
+    case PinterState::ColdCrash:
+        keep_or_today(pinter.cold_crash_start_day);
+        pinter.conditioning_start_day = 0U;
+        pinter.ready_day = 0U;
+        pinter.cold_crash_used = true;
+        pinter.planned_cold_crash_days = std::max<uint8_t>(pinter.planned_cold_crash_days, 1U);
+        break;
+    case PinterState::Conditioning:
+        keep_or_today(pinter.conditioning_start_day);
+        pinter.ready_day = 0U;
+        break;
+    case PinterState::Ready:
+        keep_or_today(pinter.ready_day);
+        break;
+    case PinterState::Idle:
+    case PinterState::Consumed:
+        return false;
+    }
+    pinter.state = target;
     return true;
 }
 

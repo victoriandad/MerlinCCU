@@ -89,4 +89,34 @@ uint8_t current_stage_planned_days(const PinterStatus& pinter);
 /// the planned duration below 1 day or above the `uint8_t` storage range.
 bool nudge_current_stage_days(PinterStatus& pinter, int delta);
 
+/// @brief Why a vessel cannot be put straight into a stage (#236).
+enum class StageBlock : uint8_t
+{
+    None = 0,
+    /// The vessel is Idle, already at that stage, or the stage is not one a
+    /// vessel can be put into (Idle and Consumed are not).
+    NotAllowed,
+    /// Conditioning or Ready, and the fridge is full.
+    FridgeFull,
+    /// Brewing, and every brew dock is taken.
+    DockFull,
+};
+
+/// @brief Whether set_stage() would put `pinter` into `target`.
+/// @details `dock_count` and `fridge_count` include `pinter` itself, so a
+/// vessel already in the fridge can move between Conditioning and Ready.
+StageBlock stage_block(const PinterStatus& pinter, PinterState target, uint8_t dock_count,
+                       uint8_t fridge_count);
+
+/// @brief Puts a vessel straight into Brewing, ColdCrash, Conditioning or
+/// Ready, backwards or forwards, to correct a mistaken press (#236).
+/// @details Later stages' dates are cleared. The chosen stage keeps a start
+/// date already recorded (going back) or takes `today_epoch_day` (skipping
+/// ahead); earlier stages keep theirs. ColdCrash marks the cold crash used,
+/// with at least one planned day; Brewing marks it unused, so the next
+/// advance offers it again. Returns false, changing nothing, when
+/// stage_block() is not None.
+bool set_stage(PinterStatus& pinter, PinterState target, uint32_t today_epoch_day,
+               uint8_t dock_count, uint8_t fridge_count);
+
 } // namespace pinter_scheduling

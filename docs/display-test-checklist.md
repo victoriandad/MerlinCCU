@@ -162,11 +162,23 @@ full 35-item catalogue, right when you actually have a pack in hand.
   softkeys, and never overlaps a vessel label.
 - Moving to the fridge is blocked once two Pinters are conditioning or ready;
   cold crash is exempt from the fridge-capacity check.
-- `R3=RESET` asks for confirmation: the body names the vessel and brew, and only
-  `L5=CANCEL` and `R5=RESET` are labelled. `R5` clears the vessel back to idle;
-  `CANCEL` or `BACK STEP` leaves it unchanged.
-- `RESET`, `-1 DAY` and `+1 DAY` are blank when the selected vessel cannot use them
-  (for example an idle vessel).
+- `R3=STAGE [Conditioning]` names the selected vessel's stage in full and opens
+  the `STAGE` page (#236):
+  - `L1-L4` are `BREWING`, `COLD CRASH`, `CONDITIONING`, `READY`, the current
+    one inverse. Choosing one moves the vessel there at once, backwards or
+    forwards, and the inverse follows. Going back keeps that stage's start
+    date (the countdown picks up from it); skipping ahead starts it today.
+  - With the fridge full, `CONDITIONING` and `READY` show `[Fridge full]` and
+    do nothing for a vessel not already in the fridge; with every dock taken,
+    `BREWING` shows `[Docks full]`.
+  - The footer names the vessel. `R5=HOME`; `BACK STEP` returns to Pinter.
+  - Every panel follows the change within seconds (#235).
+- `R4=RESET` on the `STAGE` page asks for confirmation: the body names the
+  vessel and brew, and only `L5=CANCEL` and `R5=RESET` are labelled. `R5`
+  clears the vessel back to idle and returns to the Pinter page; `CANCEL` or
+  `BACK STEP` leaves it unchanged.
+- `STAGE`, `-1 DAY` and `+1 DAY` are blank when the selected vessel cannot use
+  them (for example an idle vessel).
 - Vessel state survives a power cycle: start a brew, advance a stage, or reset
   a vessel, then power-cycle the board -- the vessel should come back showing
   the same state, recipe, and days rather than resetting to `Idle`. Each of

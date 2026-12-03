@@ -152,6 +152,27 @@ const char* state_selection_text(PinterState state)
     return "-";
 }
 
+const char* stage_text(PinterState state)
+{
+    switch (state)
+    {
+    case PinterState::Idle:
+        return "Idle";
+    case PinterState::Brewing:
+        return "Brewing";
+    case PinterState::ColdCrash:
+        return "Cold crash";
+    case PinterState::Conditioning:
+        return "Conditioning";
+    case PinterState::Ready:
+        return "Ready";
+    case PinterState::Consumed:
+        return "Consumed";
+    }
+
+    return "-";
+}
+
 uint8_t brew_dock_count(const ConsoleState& console_state)
 {
     return pinter_scheduling::brew_dock_count(console_state.pinters);
@@ -568,6 +589,21 @@ bool nudge_selected_day(ConsoleState& console_state, int delta)
     return nudged;
 }
 
+bool set_selected_stage(ConsoleState& console_state, PinterState target)
+{
+    PinterStatus& pinter = selected(console_state);
+    const PinterState from = pinter.state;
+    if (!pinter_scheduling::set_stage(pinter, target, current_event_day(console_state),
+                                      brew_dock_count(console_state), fridge_count(console_state)))
+    {
+        return false;
+    }
+    std::printf("Pinter %s: stage set from %s to %s\n", pinter.label.data(), stage_text(from),
+                stage_text(target));
+    mark_changed();
+    return true;
+}
+
 bool flush_pending_save(ConsoleState& console_state, uint32_t now_utc)
 {
     if (!g_pinter_save_pending)
@@ -619,17 +655,6 @@ void enter_select_brew(ConsoleState& console_state)
 
 void build_pinter_softkeys(ConsoleState& console_state, SoftKeyMap& softkeys)
 {
-    if (console_state.pinter_reset_confirming)
-    {
-        // Decision state: only decline (L5) and confirm (R5) (NAV-3).
-        update_block_reason(console_state);
-        softkey::set(softkeys, SoftKeyId::Left5,
-                     softkey::action("CANCEL", SoftKeyRoute::CancelPinterReset));
-        softkey::set(softkeys, SoftKeyId::Right5,
-                     softkey::action("RESET", SoftKeyRoute::ConfirmPinterReset));
-        return;
-    }
-
     for (size_t i = 0U; i < console_state.pinters.size(); ++i)
     {
         const SoftKeyId slot = softkey::kListSlots[i];
@@ -666,10 +691,14 @@ void build_pinter_softkeys(ConsoleState& console_state, SoftKeyMap& softkeys)
 
     // Keys that cannot act are left blank rather than shown as bare labels
     // that do nothing (SK-5).
+    // STAGE opens the stage choices, which correct a mistaken press and hold
+    // RESET (#236).
     if (!selected_idle)
     {
         softkey::set(softkeys, SoftKeyId::Right3,
-                     softkey::action("RESET", SoftKeyRoute::RequestPinterReset));
+                     softkey::select(SoftKeyId::Right3, "STAGE",
+                                     stage_text(selected_const(console_state).state),
+                                     MenuPage::PinterStage));
     }
     const uint8_t stage_days =
         pinter_scheduling::current_stage_planned_days(selected_const(console_state));
@@ -683,6 +712,63 @@ void build_pinter_softkeys(ConsoleState& console_state, SoftKeyMap& softkeys)
         softkey::set(softkeys, SoftKeyId::Right4,
                      softkey::step("+1 DAY", SoftKeyRoute::IncreaseSelectedPinterDay));
     }
+}
+
+void build_stage_softkeys(ConsoleState& console_state, SoftKeyMap& softkeys)
+{
+    if (console_state.pinter_reset_confirming)
+    {
+        // Decision state: only decline (L5) and confirm (R5) (NAV-3).
+        softkey::set(softkeys, SoftKeyId::Left5,
+                     softkey::action("CANCEL", SoftKeyRoute::CancelPinterReset));
+        softkey::set(softkeys, SoftKeyId::Right5,
+                     softkey::action("RESET", SoftKeyRoute::ConfirmPinterReset));
+        return;
+    }
+
+    const PinterStatus& pinter = selected_const(console_state);
+    if (pinter.state == PinterState::Idle)
+    {
+        // Reset (or changed on another panel) while open: nothing to change.
+        return;
+    }
+
+    // The four stages a vessel can be put into, in brewing order, the current
+    // one inverse (SK-7). One the fridge or dock cannot take is a status key
+    // saying why (SK-5).
+    struct StageOption
+    {
+        SoftKeyId key;
+        PinterState state;
+        const char* caption;
+    };
+    constexpr std::array<StageOption, 4> kOptions = {{
+        {SoftKeyId::Left1, PinterState::Brewing, "BREWING"},
+        {SoftKeyId::Left2, PinterState::ColdCrash, "COLD CRASH"},
+        {SoftKeyId::Left3, PinterState::Conditioning, "CONDITIONING"},
+        {SoftKeyId::Left4, PinterState::Ready, "READY"},
+    }};
+    for (const StageOption& option : kOptions)
+    {
+        const pinter_scheduling::StageBlock block = pinter_scheduling::stage_block(
+            pinter, option.state, brew_dock_count(console_state), fridge_count(console_state));
+        if (block == pinter_scheduling::StageBlock::FridgeFull ||
+            block == pinter_scheduling::StageBlock::DockFull)
+        {
+            softkey::set(softkeys, option.key,
+                         softkey::status(option.key, option.caption,
+                                         block == pinter_scheduling::StageBlock::FridgeFull
+                                             ? "Fridge full"
+                                             : "Docks full"));
+            continue;
+        }
+        softkey::set(softkeys, option.key,
+                     softkey::option(option.caption, SoftKeyRoute::SetPinterStage,
+                                     static_cast<uint8_t>(option.state),
+                                     pinter.state == option.state));
+    }
+    softkey::set(softkeys, SoftKeyId::Right4,
+                 softkey::action("RESET", SoftKeyRoute::RequestPinterReset));
 }
 
 void build_select_brew_softkeys(ConsoleState& console_state, SoftKeyMap& softkeys)

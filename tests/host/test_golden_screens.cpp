@@ -720,12 +720,38 @@ HOST_TEST(pinter_reset_states_render_consistently)
     EXPECT_TRUE(golden_test::check_golden("pinter_page_normal", normal_fb.data()));
 
     (void)console_controller::handle_button_event(
-        {ButtonId::RightMiddle, ButtonEventType::Pressed}); // R3: RESET
+        {ButtonId::RightMiddle, ButtonEventType::Pressed}); // R3: STAGE
+    const ConsoleState& stage = console_controller::state();
+    EXPECT_EQ(static_cast<int>(stage.active_page), static_cast<int>(MenuPage::PinterStage));
+    EXPECT_FALSE(body_touches_softkeys(stage, 60000U));
+    const auto stage_fb = render_page(stage);
+    EXPECT_TRUE(golden_test::check_golden("pinter_stage_page", stage_fb.data()));
+
+    (void)console_controller::handle_button_event(
+        {ButtonId::RightLower, ButtonEventType::Pressed}); // R4: RESET
     const ConsoleState& confirming = console_controller::state();
     EXPECT_TRUE(confirming.pinter_reset_confirming);
     EXPECT_FALSE(body_touches_softkeys(confirming, 60000U));
     const auto confirm_fb = render_page(confirming);
     EXPECT_TRUE(golden_test::check_golden("pinter_page_reset_confirm", confirm_fb.data()));
+}
+
+HOST_TEST(pinter_stage_page_shows_why_the_fridge_cannot_take_a_vessel)
+{
+    // Two vessels conditioning fill the fridge: the brewing vessel's
+    // CONDITIONING and READY become status keys saying so (SK-5).
+    (void)open_pinter_page(
+        {make_vessel(1, PinterState::Brewing), make_vessel(2, PinterState::Conditioning),
+         make_vessel(3, PinterState::Conditioning), make_vessel(4, PinterState::Idle)},
+        ButtonId::LeftTop);
+    (void)console_controller::handle_button_event(
+        {ButtonId::RightMiddle, ButtonEventType::Pressed}); // R3: STAGE
+    const ConsoleState& state = console_controller::state();
+    const SoftKeyAction& conditioning = state.softkeys[static_cast<size_t>(SoftKeyId::Left3)];
+    EXPECT_FALSE(conditioning.enabled);
+    EXPECT_TRUE(std::string(conditioning.label).find("Fridge full") != std::string::npos);
+    const auto fb = render_page(state);
+    EXPECT_TRUE(golden_test::check_golden("pinter_stage_page_fridge_full", fb.data()));
 }
 
 HOST_TEST(brew_timing_page_with_a_planned_cold_crash)

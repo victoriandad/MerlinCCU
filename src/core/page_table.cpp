@@ -201,6 +201,9 @@ constexpr std::array<PageDescriptor, kMenuPageCount> kPages = {{
     {MenuPage::TapTest, "TAP TEST", MenuPage::StatusSensors, kTuning, kStd, kLines,
      status_controller::build_tap_test_softkeys, status_screens::draw_tap_test_page,
      status_controller::enter_tap_test, nullptr, kOnChange, kNoFetch},
+    {MenuPage::PinterStage, "STAGE", MenuPage::Pinter, kKey, kStd, kLines,
+     pinter_controller::build_stage_softkeys, without_time<pinter_screens::draw_pinter_page>,
+     nullptr, nullptr, kOnChange, kNoFetch},
 }};
 // clang-format on
 

@@ -187,6 +187,8 @@ enum class MenuPage : uint8_t
     StatusUnits,
     /// Tries tap-to-wake thresholds against a live graph of jolts (#223).
     TapTest,
+    /// Puts the selected Pinter straight into a stage, or resets it (#236).
+    PinterStage,
     Count,
 };
 
@@ -713,6 +715,8 @@ enum class SoftKeyRoute : uint8_t
     RequestPinterReset,
     ConfirmPinterReset,
     CancelPinterReset,
+    /// Puts the selected Pinter into stage `slot` (a PinterState, #236).
+    SetPinterStage,
     /// Device Identity: clear a forgotten web PIN (#158), with a confirm step.
     RequestClearWebPin,
     ConfirmClearWebPin,
@@ -1218,7 +1222,7 @@ inline bool page_is_asking_for_decision(const ConsoleState& console_state)
     case MenuPage::AlertDetail:
     case MenuPage::PinterStartTiming:
         return true;
-    case MenuPage::Pinter:
+    case MenuPage::PinterStage:
         return console_state.pinter_reset_confirming;
     case MenuPage::AlertHistory:
         return console_state.alert_history_clear_confirming;
