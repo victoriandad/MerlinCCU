@@ -6,6 +6,7 @@
 #include "console_model.h"
 #include "input.h"
 #include "pinter_scheduling.h"
+#include "pinter_sync.h"
 
 /// @brief Pinter (home-brewing vessel) workflow rules, split out of
 /// console_controller.cpp -- issue #44.
@@ -125,8 +126,17 @@ bool nudge_selected_day(ConsoleState& console_state, int delta);
 /// @details Callers must invoke this from a point that is not nested inside
 /// network request handling: the underlying flash write disables all
 /// interrupts for its duration. See console_controller.h's
-/// flush_pending_pinter_save() for the full rationale.
-bool flush_pending_save(ConsoleState& console_state);
+/// flush_pending_pinter_save() for the full rationale. A change made on this
+/// panel is first given the next shared revision (#235), stamped `now_utc`
+/// (0 without a synced clock) and this panel's name.
+bool flush_pending_save(ConsoleState& console_state, uint32_t now_utc = 0U);
+
+/// @brief Adopts the household's Pinter list from another panel if it is
+/// newer than this panel's (#235).
+/// @details Keeps this panel's labels and saves the list on the next flush.
+/// A change made here and not yet flushed wins over it. Returns true when
+/// the records changed, so the page needs redrawing.
+bool apply_shared(ConsoleState& console_state, const pinter_sync::Shared& shared);
 
 /// @name Page hooks and softkey maps (page_table.h)
 /// @{

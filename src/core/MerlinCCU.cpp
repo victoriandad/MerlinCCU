@@ -363,9 +363,10 @@ int main()
     console_controller::apply_runtime_config(config_manager::settings());
 
     std::array<PinterStatus, kPinterCount> persisted_pinters = {};
-    if (pinter_store::load(&persisted_pinters))
+    PinterSyncStamp persisted_stamp = {};
+    if (pinter_store::load(&persisted_pinters, &persisted_stamp))
     {
-        console_controller::apply_persisted_pinters(persisted_pinters);
+        console_controller::apply_persisted_pinters(persisted_pinters, persisted_stamp);
     }
     // Past alerts survive a restart (#203), so the history shows what led up
     // to one.
@@ -486,7 +487,7 @@ int main()
         log_if_slow("config_manager::flush_pending_save", update_start);
 
         update_start = get_absolute_time();
-        console_controller::flush_pending_pinter_save();
+        console_controller::flush_pending_pinter_save(time_manager::utc_now().value_or(0U));
         log_if_slow("console_controller::flush_pending_pinter_save", update_start);
 
         update_start = get_absolute_time();

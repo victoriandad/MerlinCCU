@@ -30,6 +30,7 @@
 #include "pico/cyw43_arch.h"
 #include "pico/rand.h"
 #include "pico/stdlib.h"
+#include "pinter_sync.h"
 #include "png_encoder.h"
 #include "psram.h"
 #include "retry_backoff.h"
@@ -133,6 +134,8 @@ enum class PendingPublishType : uint8_t
     UnitAck,
     /// Telling HA a weather alert was accepted here, for every unit (#210).
     WeatherAck,
+    /// The household's Pinter list, changed here (#235).
+    Pinters,
 };
 
 /// @brief Describes one MQTT sensor entity published through Home Assistant discovery.
@@ -453,6 +456,20 @@ char g_ack_mac_in_flight[unit_fleet::kMacLength + 1U] = {};
 std::array<weather_acks::Id, weather_acks::kKindCount> g_weather_acks_sent = {};
 size_t g_weather_ack_kind_in_flight = 0U;
 weather_acks::Id g_weather_ack_id_in_flight = {};
+// The household's Pinter list (#235): retained "<base>/house/pinters", which
+// the units filter "<base>/+/+" already brings. g_pinters_broker is the
+// version the broker holds as far as this session knows: what arrived, or
+// what this unit published. With nothing heard by g_pinters_settle_at after
+// subscribing, the topic is taken to be empty.
+constexpr uint32_t kPintersSettleMs = 3000U;
+char g_pinters_topic[96] = {};
+char g_house_pinters[pinter_sync::kMaxPayloadBytes + 1U] = {};
+char g_pinters_payload[pinter_sync::kMaxPayloadBytes + 1U] = {};
+bool g_pinters_broker_known = false;
+PinterSyncStamp g_pinters_broker = {};
+PinterSyncStamp g_pinters_in_flight = {};
+absolute_time_t g_pinters_settle_at = nil_time;
+InboundBuffer g_pinters_buffer = {g_house_pinters, sizeof(g_house_pinters), 0U, false};
 
 // Discovery JSON, and the panel PNG (#159). Pages are 0.5 to 2 KB as PNG; a
 // bigger one (heavy dither) is skipped. The lwIP ring (lwipopts.h) holds
@@ -528,6 +545,9 @@ void reset_runtime(bool reset_publish_state)
     g_fleet_subscribe_in_flight = false;
     g_published_summary[0] = '\0';
     g_own_ack_cleared = false;
+    // Learnt again from the retained list on the next session (#235).
+    g_pinters_broker_known = false;
+    g_pinters_settle_at = nil_time;
     // Sent again on the next session if HA has still not recorded them.
     g_weather_acks_sent = {};
     // Unknown after a reconnect or restart: treat every key as published, so
@@ -747,7 +767,12 @@ void incoming_publish_cb(void* /*arg*/, const char* topic, u32_t tot_len)
         start_buffer(g_controls_buffers[static_cast<size_t>(*controls)], topic, tot_len);
         return;
     }
-    // Everything "<base>/+/+" brings is another unit's, never a command; topics
+    if (g_pinters_topic[0] != '\0' && std::strcmp(topic, g_pinters_topic) == 0)
+    {
+        start_buffer(g_pinters_buffer, topic, tot_len);
+        return;
+    }
+    // Everything else "<base>/+/+" brings is another unit's, never a command; topics
     // it does not know, and oversized ones, are skipped.
     if (unit_fleet::in_fleet_filter(topic, g_base_topic))
     {
@@ -863,6 +888,8 @@ void fleet_subscribe_cb(void* /*arg*/, err_t err)
     g_fleet_subscribe_in_flight = false;
     g_fleet_subscribed = err == ERR_OK;
     (void)unit_fleet::set_listening(g_fleet, g_fleet_subscribed);
+    // The retained Pinter list, if any, follows the subscription at once.
+    g_pinters_settle_at = g_fleet_subscribed ? make_timeout_time_ms(kPintersSettleMs) : nil_time;
     std::printf("MQTT units subscribe %s: %s\n", g_fleet_subscribed ? "ok" : "failed",
                 g_fleet_filter);
 }
@@ -901,6 +928,8 @@ void subscribe_commands()
         else if (!g_fleet_subscribed)
         {
             std::snprintf(g_fleet_filter, sizeof(g_fleet_filter), "%s/+/+", g_base_topic);
+            std::snprintf(g_pinters_topic, sizeof(g_pinters_topic), "%s/house/pinters",
+                          g_base_topic);
             cyw43_arch_lwip_begin();
             const err_t rc =
                 mqtt_subscribe(g_client, g_fleet_filter, 0, fleet_subscribe_cb, nullptr);
@@ -946,6 +975,60 @@ void apply_controls_payloads()
         buffer.ready = false;
         cyw43_arch_lwip_end();
     }
+}
+
+/// @brief Hands a Pinter list received since the last call to the console
+/// (main loop, #235). The callbacks leave a ready buffer alone, so it is read
+/// unlocked.
+void apply_pinters_payload()
+{
+    cyw43_arch_lwip_begin();
+    const bool ready = g_pinters_buffer.ready;
+    cyw43_arch_lwip_end();
+    if (!ready)
+    {
+        return;
+    }
+    const std::optional<pinter_sync::Shared> shared =
+        pinter_sync::parse(std::string_view(g_pinters_buffer.data, g_pinters_buffer.length));
+    if (!shared.has_value())
+    {
+        // An empty payload is someone clearing the topic; the next publish
+        // from a panel with a list fills it again.
+        if (g_pinters_buffer.length > 0U)
+        {
+            std::printf("MQTT Pinter list refused (%u bytes)\n",
+                        static_cast<unsigned>(g_pinters_buffer.length));
+        }
+    }
+    else
+    {
+        if (!g_pinters_broker_known || pinter_sync::newer(shared->stamp, g_pinters_broker))
+        {
+            g_pinters_broker = shared->stamp;
+            g_pinters_broker_known = true;
+        }
+        (void)console_controller::apply_shared_pinters(*shared);
+    }
+    cyw43_arch_lwip_begin();
+    g_pinters_buffer.ready = false;
+    cyw43_arch_lwip_end();
+}
+
+/// @brief True when this unit's Pinter list should go to the broker (#235):
+/// it has one (rev above 0), and it is newer than the broker's, or nothing
+/// has arrived in the settle time after subscribing.
+bool pinters_due(const ConsoleState& console)
+{
+    if (!g_fleet_subscribed || console.pinter_stamp.rev == 0U)
+    {
+        return false;
+    }
+    if (g_pinters_broker_known)
+    {
+        return pinter_sync::newer(console.pinter_stamp, g_pinters_broker);
+    }
+    return !is_nil_time(g_pinters_settle_at) && time_reached(g_pinters_settle_at);
 }
 
 /// @brief Applies a command received since the last call (main loop).
@@ -1401,6 +1484,10 @@ void mqtt_request_cb(void* arg, err_t err)
     case PendingPublishType::WeatherAck:
         g_weather_acks_sent[g_weather_ack_kind_in_flight] = g_weather_ack_id_in_flight;
         break;
+    case PendingPublishType::Pinters:
+        g_pinters_broker = g_pinters_in_flight;
+        g_pinters_broker_known = true;
+        break;
     case PendingPublishType::UnitAck:
         // lwIP context, so the table is already under the lock.
         for (size_t i = 0U; i < g_fleet.count; ++i)
@@ -1724,6 +1811,20 @@ bool start_next_publish()
         std::printf("MQTT weather alert accepted: %s %s\n", weather_acks::name(kind), id.data());
         return publish(unit_topic, payload, PendingPublishType::WeatherAck, SensorId::Status);
     }
+    // The Pinter list changed here goes out next, so the other panels follow
+    // within seconds (#235).
+    if (pinters_due(console))
+    {
+        if (pinter_sync::format(console.pinter_stamp, console.pinters, g_pinters_payload,
+                                sizeof(g_pinters_payload)))
+        {
+            g_pinters_in_flight = console.pinter_stamp;
+            std::printf("MQTT Pinter list: publishing rev %lu\n",
+                        static_cast<unsigned long>(console.pinter_stamp.rev));
+            return publish(g_pinters_topic, g_pinters_payload, PendingPublishType::Pinters,
+                           SensorId::Status);
+        }
+    }
     if (!g_own_ack_cleared)
     {
         std::snprintf(unit_topic, sizeof(unit_topic), "%s/offline_ack", g_topic_prefix);
@@ -1976,6 +2077,7 @@ bool update(const WifiStatus& wifi_status, const HomeAssistantStatus& home_assis
         subscribe_commands();
         apply_pending_command();
         apply_controls_payloads();
+        apply_pinters_payload();
     }
     if (g_connected && !g_request_in_flight)
     {

@@ -344,7 +344,7 @@ const ConsoleState& open_pinter_page(const std::array<PinterStatus, kPinterCount
                                      ButtonId slot)
 {
     console_controller::init();
-    console_controller::apply_persisted_pinters(vessels);
+    console_controller::apply_persisted_pinters(vessels, PinterSyncStamp{});
     TimeStatus time = {};
     time.synced = true;
     time.local_epoch_day = kPinterTestDay;

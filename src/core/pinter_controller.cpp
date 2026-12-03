@@ -1,13 +1,16 @@
 #include "pinter_controller.h"
 
+#include <algorithm>
 #include <array>
 #include <cctype>
 #include <cstdio>
 #include <limits>
+#include <string_view>
 
 #include "console_controller_internal.h"
 #include "date_time_math.h"
 #include "pinter_store.h"
+#include "pinter_sync.h"
 #include "softkey_builders.h"
 #include "text_case.h"
 
@@ -69,7 +72,17 @@ static_assert(kPinterBrewCatalogue.size() <= 255U,
 // Set by Pinter mutations, consumed by flush_pending_save(). The actual flash
 // write is deferred out of the button-event call chain -- see
 // console_controller.h's flush_pending_pinter_save() doc comment for why.
+// g_pinter_changed marks a change made on this panel, which takes a new
+// shared revision (#235); a list adopted from another panel is only saved.
 bool g_pinter_save_pending = false;
+bool g_pinter_changed = false;
+
+/// @brief Records a change made on this panel, to be stamped and saved.
+void mark_changed()
+{
+    g_pinter_changed = true;
+    g_pinter_save_pending = true;
+}
 
 /// @brief Returns a valid catalogue index even if older state contains stale data.
 size_t brew_catalogue_index(uint8_t brew_index)
@@ -511,7 +524,7 @@ bool confirm_start(ConsoleState& console_state)
     pinter.cold_crash_used = false;
 
     console_state.active_page = MenuPage::Pinter;
-    g_pinter_save_pending = true;
+    mark_changed();
     return true;
 }
 
@@ -530,7 +543,7 @@ bool apply_primary_action(ConsoleState& console_state)
         pinter, current_event_day(console_state), fridge_count(console_state));
     if (advanced)
     {
-        g_pinter_save_pending = true;
+        mark_changed();
     }
     return advanced;
 }
@@ -540,7 +553,7 @@ bool reset_selected(ConsoleState& console_state)
     const bool did_reset = pinter_scheduling::reset(selected(console_state), kDefaultPinterBrewIndex);
     if (did_reset)
     {
-        g_pinter_save_pending = true;
+        mark_changed();
     }
     return did_reset;
 }
@@ -550,12 +563,12 @@ bool nudge_selected_day(ConsoleState& console_state, int delta)
     const bool nudged = pinter_scheduling::nudge_current_stage_days(selected(console_state), delta);
     if (nudged)
     {
-        g_pinter_save_pending = true;
+        mark_changed();
     }
     return nudged;
 }
 
-bool flush_pending_save(ConsoleState& console_state)
+bool flush_pending_save(ConsoleState& console_state, uint32_t now_utc)
 {
     if (!g_pinter_save_pending)
     {
@@ -563,7 +576,40 @@ bool flush_pending_save(ConsoleState& console_state)
     }
 
     g_pinter_save_pending = false;
-    return pinter_store::save(console_state.pinters);
+    if (g_pinter_changed)
+    {
+        g_pinter_changed = false;
+        const uint32_t highest =
+            std::max(console_state.pinter_highest_seen_rev, console_state.pinter_stamp.rev);
+        console_state.pinter_stamp = pinter_sync::next_stamp(
+            highest, now_utc, std::string_view(console_state.wifi_status.host_name.data()));
+        console_state.pinter_highest_seen_rev = console_state.pinter_stamp.rev;
+    }
+    return pinter_store::save(console_state.pinters, console_state.pinter_stamp);
+}
+
+bool apply_shared(ConsoleState& console_state, const pinter_sync::Shared& shared)
+{
+    console_state.pinter_highest_seen_rev =
+        std::max(console_state.pinter_highest_seen_rev, shared.stamp.rev);
+    // A change made here and not yet stamped wins: its stamp is taken above
+    // every revision seen, this one included.
+    if (g_pinter_changed || !pinter_sync::newer(shared.stamp, console_state.pinter_stamp))
+    {
+        return false;
+    }
+    console_state.pinter_stamp = shared.stamp;
+    if (pinter_sync::same_records(console_state.pinters, shared.pinters))
+    {
+        // Same list, newer stamp (a panel that changed and changed back):
+        // keep the stamp so this panel agrees, but nothing to redraw.
+        g_pinter_save_pending = true;
+        return false;
+    }
+    pinter_sync::adopt_records(console_state.pinters, shared.pinters);
+    console_state.pinter_reset_confirming = false;
+    g_pinter_save_pending = true;
+    return true;
 }
 
 void enter_select_brew(ConsoleState& console_state)

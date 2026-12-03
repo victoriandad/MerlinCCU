@@ -5,7 +5,8 @@ CCU over MQTT (#153). The CCUs need no internet access and no third-party
 credentials for it. This page is the payload schema; setup is in
 [home-assistant-setup.md](home-assistant-setup.md), step 6.
 
-Today this covers weather, and each unit's Controls list (below). Share
+Today this covers weather, and each unit's Controls list (below). The
+panels also share their Pinter list among themselves ([Pinters](#pinters-235)). Share
 prices stay on HA's on-demand share feed
 ([share-feed-design.md](share-feed-design.md)).
 
@@ -231,6 +232,47 @@ top=HEAP LOW
   ignored and logged. A retired unit's retained topics stay on the broker:
   empty them with an MQTT client to take it off the Units page.
 - `GET /api/firmware` reports `units=<online>/<known>`.
+
+## Pinters (#235)
+
+The panels share one Pinter list, so a brew started or moved on any panel
+shows on all of them. HA takes no part; each panel publishes it and listens
+for it (`include/core/pinter_sync.h`).
+
+| Topic | Retained | Content |
+| --- | --- | --- |
+| `<base>/house/pinters` | yes | The whole list, written by whichever panel changed it last |
+
+The units filter `<base>/+/+` already brings it, so there is no extra
+subscription. Example (one Pinter brewing, three Idle):
+
+```json
+{"v":1,"rev":7,"ts":1764790000,"unit":"merlinccu2","p":[[1,3,20425,0,0,0,8,0,5,0],[0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0]]}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `v` | Schema version, `1` |
+| `rev` | Revision, rising with each change; never 0 |
+| `ts` | UTC seconds of the change, 0 if the panel's clock was not set |
+| `unit` | The panel that made it |
+| `p` | Four records, one per Pinter in panel order: state (0 Idle, 1 Brewing, 2 Cold crash, 3 Conditioning, 4 Ready, 5 Consumed), brew (catalogue index), brew start, cold-crash start, conditioning start and ready days (days since 1970, 0 if not reached), planned brewing, cold-crash and conditioning days, and 1 if the cold crash was used |
+
+Labels are not shared: they are the same fixed names on every panel.
+
+- **A change on a panel** takes a revision one above any it has seen, is
+  saved to flash with that stamp, and is published.
+- **A panel adopts** a list whose stamp is newer than its own: a higher
+  `rev`, then a later `ts`, then the later `unit` name, so two panels changed
+  while apart settle on the same one. A change on the panel not yet saved
+  wins over one arriving in the same moment.
+- **On connecting** a panel publishes its list if it is newer than the
+  broker's, or if nothing has arrived 3 seconds after subscribing (an empty
+  topic). A panel whose list has never changed (revision 0) never publishes,
+  so a new or reset panel cannot wipe the household's list.
+- **Without MQTT** each panel keeps working from its flash copy.
+- A payload that is malformed, of another version or bigger than 512 bytes is
+  refused whole and logged.
 
 ## Changing the schema
 

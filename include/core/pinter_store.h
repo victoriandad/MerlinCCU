@@ -13,7 +13,9 @@
 /// reset) are infrequent user-triggered actions -- at most a handful per
 /// vessel per brew cycle -- so saving on every event, rather than batching,
 /// keeps a sudden power loss from ever losing more than the one event
-/// already applied to the in-memory state.
+/// already applied to the in-memory state. The shared list's stamp (#235) is
+/// saved with the Pinters, so a panel knows after a restart which version it
+/// holds.
 namespace pinter_store
 {
 
@@ -22,12 +24,12 @@ namespace pinter_store
 /// hardware-derived reservation.
 inline constexpr uint32_t kReservedFlashBytes = 4096U * 2U;
 
-/// @brief Loads persisted Pinter state from flash, if any is present.
-/// @details Returns false (and leaves `out_pinters` untouched) when flash has
+/// @brief Loads persisted Pinter state and its stamp from flash, if any.
+/// @details Returns false (and leaves the outputs untouched) when flash has
 /// no valid saved snapshot yet -- callers should keep their own defaults.
-bool load(std::array<PinterStatus, kPinterCount>* out_pinters);
+bool load(std::array<PinterStatus, kPinterCount>* out_pinters, PinterSyncStamp* out_stamp);
 
-/// @brief Persists the given Pinter state to flash.
-bool save(const std::array<PinterStatus, kPinterCount>& pinters);
+/// @brief Persists the given Pinter state and its stamp to flash.
+bool save(const std::array<PinterStatus, kPinterCount>& pinters, const PinterSyncStamp& stamp);
 
 } // namespace pinter_store

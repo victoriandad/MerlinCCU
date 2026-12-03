@@ -30,6 +30,7 @@ add_executable(host_tests
     test_date_time_math.cpp
     test_pinter_scheduling.cpp
     test_pinter_persistence.cpp
+    test_pinter_sync.cpp
     test_calendar_navigation.cpp
     test_http_response.cpp
     test_weather_json_scan.cpp
@@ -80,6 +81,7 @@ add_executable(host_tests
     ${MERLIN_ROOT}/src/network/date_time_math.cpp
     ${MERLIN_ROOT}/src/core/pinter_scheduling.cpp
     ${MERLIN_ROOT}/src/core/pinter_persistence.cpp
+    ${MERLIN_ROOT}/src/core/pinter_sync.cpp
     ${MERLIN_ROOT}/src/core/calendar_navigation.cpp
     ${MERLIN_ROOT}/src/network/ha_request_plan.cpp
     ${MERLIN_ROOT}/src/network/house_weather.cpp

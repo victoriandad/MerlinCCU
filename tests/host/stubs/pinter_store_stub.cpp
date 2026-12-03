@@ -11,9 +11,10 @@
 namespace pinter_store
 {
 
-bool save(const std::array<PinterStatus, kPinterCount>& pinters)
+bool save(const std::array<PinterStatus, kPinterCount>& pinters, const PinterSyncStamp& stamp)
 {
     (void)pinters;
+    (void)stamp;
     return true;
 }
 

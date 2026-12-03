@@ -4,6 +4,7 @@
 #include "console_model.h"
 #include "input.h"
 #include "mqtt_commands.h"
+#include "pinter_sync.h"
 
 namespace console_controller
 {
@@ -20,7 +21,13 @@ bool apply_runtime_config(const RuntimeConfig& settings);
 /// @brief Overwrites Pinter vessel state with previously persisted data.
 /// @details Meant to be called once during startup, before the first frame is
 /// drawn, so unlike apply_runtime_config() there is no redraw signalling here.
-void apply_persisted_pinters(const std::array<PinterStatus, kPinterCount>& pinters);
+void apply_persisted_pinters(const std::array<PinterStatus, kPinterCount>& pinters,
+                             const PinterSyncStamp& stamp);
+
+/// @brief Adopts the household's Pinter list from another panel when it is
+/// newer (#235), and redraws if it changed anything.
+/// @details Main loop only: the list is saved on the next flush.
+bool apply_shared_pinters(const pinter_sync::Shared& shared);
 
 /// @brief Persists Pinter state to flash if a Pinter event since the last
 /// call left a save pending.
@@ -28,7 +35,8 @@ void apply_persisted_pinters(const std::array<PinterStatus, kPinterCount>& pinte
 /// inside network request handling: the underlying flash write disables all
 /// interrupts for its duration, and doing that while a web request is still
 /// on the call stack has caused visible multi-second UI stalls in practice.
-bool flush_pending_pinter_save();
+/// `now_utc` stamps a change made on this panel (0 without a synced clock).
+bool flush_pending_pinter_save(uint32_t now_utc = 0U);
 
 /// @brief Requests a menu redraw after an out-of-band state change.
 /// @details This is used by flows such as the embedded web server where the

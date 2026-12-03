@@ -979,18 +979,35 @@ bool apply_runtime_config(const RuntimeConfig& settings)
 }
 
 /// @brief Overwrites Pinter vessel state with previously persisted data.
-void apply_persisted_pinters(const std::array<PinterStatus, kPinterCount>& pinters)
+void apply_persisted_pinters(const std::array<PinterStatus, kPinterCount>& pinters,
+                             const PinterSyncStamp& stamp)
 {
     g_console_state.pinters = pinters;
+    g_console_state.pinter_stamp = stamp;
+    g_console_state.pinter_highest_seen_rev = stamp.rev;
+}
+
+bool apply_shared_pinters(const pinter_sync::Shared& shared)
+{
+    if (!pinter_controller::apply_shared(g_console_state, shared))
+    {
+        return false;
+    }
+    std::printf("Pinters: adopted rev %lu from %s\n", static_cast<unsigned long>(shared.stamp.rev),
+                shared.stamp.unit.data());
+    update_softkeys_from_state();
+    update_lamps_from_state();
+    request_redraw();
+    return true;
 }
 
 /// @brief Writes any pending Pinter state to flash, if a save is due.
 /// @details Callers must invoke this from a point that is not nested inside
 /// network request handling -- see pinter_controller::flush_pending_save()'s
 /// doc comment for why.
-bool flush_pending_pinter_save()
+bool flush_pending_pinter_save(uint32_t now_utc)
 {
-    return pinter_controller::flush_pending_save(g_console_state);
+    return pinter_controller::flush_pending_save(g_console_state, now_utc);
 }
 
 /// @brief Updates the cached Wi-Fi snapshot in the console model.
