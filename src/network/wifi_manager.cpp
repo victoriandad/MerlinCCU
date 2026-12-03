@@ -904,6 +904,15 @@ void init()
 
     g_cyw43_initialized = true;
     cyw43_arch_enable_sta_mode();
+    // The SDK's default power saving lets the radio sleep between beacons,
+    // which put about 200 ms on every round trip: web pages and the preview
+    // crawled, and a lost packet stalled them for seconds. The panel runs
+    // from the CCU's supply, so the radio stays awake.
+    const int kPmRc = cyw43_wifi_pm(&cyw43_state, CYW43_NONE_PM);
+    if (kPmRc != 0)
+    {
+        std::printf("WiFi power-save disable failed: %d\n", kPmRc);
+    }
     update_mac_address();
     advertise_hostname();
     std::printf("WiFi country code set to 0x%08lx\n", static_cast<unsigned long>(kWifiCountry));
