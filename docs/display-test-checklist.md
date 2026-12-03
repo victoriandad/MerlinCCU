@@ -141,8 +141,8 @@ inventory. Starting an idle vessel goes straight to picking a recipe from the
 full 35-item catalogue, right when you actually have a pack in hand.
 
 - Home `L4` summarises the Pinters in words, naming the stage most worth
-  acting on: `[n ready]`, else `[n conditioning]`, else `[n brewing]`, else
-  `[All idle]`. It opens the Pinter scheduler page.
+  acting on: `[n ready]`, else `[n conditioning]`, else `[n cold crash]`, else
+  `[n brewing]`, else `[All idle]`. It opens the Pinter scheduler page.
 - `L1` to `L4` select `P1`, `P3 A`, `P3 B`, and `P3 C`; the selected Pinter is
   inverted on the softkey.
 - Each vessel slot key shows a third line once it's Brewing, Cold Crashing, or

@@ -1,5 +1,7 @@
 #include "pinter_controller.h"
 
+#include <string>
+
 #include "test_framework.h"
 
 namespace
@@ -171,4 +173,22 @@ HOST_TEST(flush_pending_save_only_reports_true_once_after_a_mutation)
     EXPECT_TRUE(pinter_controller::reset_selected(state)); // marks a save pending
     EXPECT_TRUE(pinter_controller::flush_pending_save(state));
     EXPECT_FALSE(pinter_controller::flush_pending_save(state)); // already flushed
+}
+
+HOST_TEST(home_summary_names_cold_crash_rather_than_calling_it_brewing)
+{
+    // Three Pinters cold crashing in the outhouse read "3 brewing" before.
+    ConsoleState state = make_state();
+    for (size_t i = 0U; i < 3U; ++i)
+    {
+        state.pinters[i].state = PinterState::ColdCrash;
+    }
+    EXPECT_TRUE(std::string(pinter_controller::build_home_softkey_label(SoftKeyId::Left4, state)) ==
+                "PINTER\n[3 cold crash]");
+    state.pinters[3].state = PinterState::Brewing;
+    EXPECT_TRUE(std::string(pinter_controller::build_home_softkey_label(SoftKeyId::Left4, state)) ==
+                "PINTER\n[3 cold crash]");
+    state.pinters[0].state = PinterState::Conditioning;
+    EXPECT_TRUE(std::string(pinter_controller::build_home_softkey_label(SoftKeyId::Left4, state)) ==
+                "PINTER\n[1 conditioning]");
 }

@@ -518,6 +518,9 @@ HOST_TEST(a_caption_and_value_label_shortens_a_long_value_to_fit)
 HOST_TEST(the_fit_and_overlap_checks_catch_a_long_label_and_an_overlapping_body)
 {
     EXPECT_TRUE(softkey_label_fits("HOME\n[Ready]", TextStyle::Softkey, 2));
+    EXPECT_TRUE(softkey_label_fits("PINTER\n[4 cold crash]",
+                                   screens::softkey_label_style(MenuPage::Home),
+                                   screens::softkey_label_max_lines(MenuPage::Home)));
     // The longest Home PINTER summary, with every vessel conditioning.
     EXPECT_TRUE(softkey_label_fits("PINTER\n[4 conditioning]",
                                    screens::softkey_label_style(MenuPage::Home),

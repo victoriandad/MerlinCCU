@@ -117,12 +117,13 @@ HOST_TEST(primary_action_enabled_is_always_true_past_the_fridge_stage)
                                                           kPinterFridgeCapacity));
 }
 
-HOST_TEST(summarize_groups_cold_crash_with_brewing_and_excludes_idle_and_consumed)
+HOST_TEST(summarize_counts_cold_crash_apart_and_excludes_idle_and_consumed)
 {
     const auto fleet = make_fleet(PinterState::Brewing, PinterState::ColdCrash,
                                   PinterState::Conditioning, PinterState::Ready);
     const pinter_scheduling::SummaryCounts counts = pinter_scheduling::summarize(fleet);
-    EXPECT_EQ(counts.brewing, 2U);
+    EXPECT_EQ(counts.brewing, 1U);
+    EXPECT_EQ(counts.cold_crash, 1U);
     EXPECT_EQ(counts.conditioning, 1U);
     EXPECT_EQ(counts.ready, 1U);
 }
