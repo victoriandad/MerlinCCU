@@ -62,6 +62,7 @@ add_executable(MerlinCCU
     src/core/pinter_persistence.cpp
     src/core/pinter_sync.cpp
     src/core/cold_crash_weather.cpp
+    src/core/alert_events.cpp
     src/core/pinter_scheduling.cpp
     src/core/pinter_store.cpp
     src/core/psram.cpp

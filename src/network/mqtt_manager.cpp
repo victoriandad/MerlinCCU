@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "alert_controller.h"
+#include "alert_events.h"
 #include "config_fields.h"
 #include "config_manager.h"
 #include "console_controller.h"
@@ -137,6 +138,10 @@ enum class PendingPublishType : uint8_t
     WeatherAck,
     /// The household's Pinter list, changed here (#235).
     Pinters,
+    /// The Alert event entity's discovery config (#234).
+    AlertDiscovery,
+    /// One alert raised, cleared or accepted (#234).
+    AlertEvent,
 };
 
 /// @brief Describes one MQTT sensor entity published through Home Assistant discovery.
@@ -333,6 +338,12 @@ bool g_connect_attempted = false;
 bool g_connect_in_progress = false;
 bool g_connected = false;
 bool g_request_in_flight = false;
+// When the publish in flight started. lwIP reports a QoS 0 publish done only
+// once TCP has it acknowledged; a session whose TCP stalls without dropping
+// would otherwise hold every later publish back for good (seen once on
+// merlinccu1 after an update: connected, but nothing reached HA for minutes).
+absolute_time_t g_request_started_at = nil_time;
+constexpr uint32_t kPublishStallMs = 30000U;
 bool g_availability_published = false;
 absolute_time_t g_dns_deadline = nil_time;
 // After a refused, failed or dropped session, when to start a fresh one
@@ -471,6 +482,9 @@ bool g_pinters_broker_known = false;
 PinterSyncStamp g_pinters_broker = {};
 PinterSyncStamp g_pinters_in_flight = {};
 absolute_time_t g_pinters_settle_at = nil_time;
+// Alert events (#234) go to "<prefix>/alert", not retained, for an HA event
+// entity whose config is sent once a session.
+bool g_alert_discovery_published = false;
 InboundBuffer g_pinters_buffer = {g_house_pinters, sizeof(g_house_pinters), 0U, false};
 
 // Discovery JSON, and the panel PNG (#159). Pages are 0.5 to 2 KB as PNG; a
@@ -549,6 +563,7 @@ void reset_runtime(bool reset_publish_state)
     g_own_ack_cleared = false;
     // Learnt again from the retained list on the next session (#235).
     g_pinters_broker_known = false;
+    g_alert_discovery_published = false;
     g_pinters_settle_at = nil_time;
     // Sent again on the next session if HA has still not recorded them.
     g_weather_acks_sent = {};
@@ -1493,6 +1508,11 @@ void mqtt_request_cb(void* arg, err_t err)
         g_pinters_broker = g_pinters_in_flight;
         g_pinters_broker_known = true;
         break;
+    case PendingPublishType::AlertDiscovery:
+        g_alert_discovery_published = true;
+        break;
+    case PendingPublishType::AlertEvent:
+        break;
     case PendingPublishType::UnitAck:
         // lwIP context, so the table is already under the lock.
         for (size_t i = 0U; i < g_fleet.count; ++i)
@@ -1657,7 +1677,8 @@ bool publish_bytes(const char* topic, const void* payload, u16_t length,
     // automations again on every reconnect, or a light again (#152).
     const u8_t kRetain = (publish_type == PendingPublishType::KeyEvent ||
                           publish_type == PendingPublishType::ControlPress ||
-                          publish_type == PendingPublishType::WeatherAck)
+                          publish_type == PendingPublishType::WeatherAck ||
+                          publish_type == PendingPublishType::AlertEvent)
                              ? 0U
                              : 1U;
 
@@ -1674,6 +1695,7 @@ bool publish_bytes(const char* topic, const void* payload, u16_t length,
     }
 
     g_request_in_flight = true;
+    g_request_started_at = get_absolute_time();
     g_publish_type_in_flight = publish_type;
     g_sensor_in_flight = sensor_id;
     return true;
@@ -1742,6 +1764,86 @@ bool publish_screen_image()
         SensorId::Screen);
 }
 
+/// @brief True when this unit reports household alerts (#234): the online
+/// unit with the lowest MAC, so a frost or a weather warning every panel
+/// raises reaches Home Assistant once.
+bool reports_household_alerts()
+{
+    for (size_t i = 0U; i < g_fleet_snapshot.count; ++i)
+    {
+        const PeerUnit& peer = g_fleet_snapshot.peers[i];
+        if (peer.online && std::strcmp(peer.mac.data(), g_self_mac) < 0)
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+/// @brief Sends the Alert event entity's config, then the next alert event
+/// (#234). Household alerts another unit reports are dropped here.
+bool start_alert_publish()
+{
+    if (!g_alert_discovery_published)
+    {
+        char topic[160] = {};
+        std::snprintf(topic, sizeof(topic), "%s/event/%s/alert/config", g_discovery_prefix,
+                      g_device_id);
+        const int length = std::snprintf(
+            g_publish_buffer, sizeof(g_publish_buffer),
+            "{\"name\":\"Alert\",\"unique_id\":\"%s_alert\",\"state_topic\":\"%s/alert\","
+            "\"event_types\":%s,\"icon\":\"mdi:alert\",\"availability_topic\":\"%s\","
+            "\"payload_available\":\"%s\",\"payload_not_available\":\"%s\","
+            "\"device\":{\"identifiers\":[\"%s\"]}}",
+            g_device_id, g_topic_prefix, alert_events::kEventTypesJson, g_availability_topic,
+            kOnlineState, kOfflineState, g_device_id);
+        if (length <= 0 || static_cast<size_t>(length) >= sizeof(g_publish_buffer))
+        {
+            return false;
+        }
+        return publish(topic, g_publish_buffer, PendingPublishType::AlertDiscovery,
+                       SensorId::Status);
+    }
+
+    const ConsoleState& console = console_controller::state();
+    while (const std::optional<alert_events::Event> event = alert_controller::pop_event())
+    {
+        const bool shared = alert_events::household(event->code);
+        if (shared && !reports_household_alerts())
+        {
+            continue;
+        }
+        alert_events::Context context;
+        context.unit = console.wifi_status.host_name[0] != '\0'
+                           ? console.wifi_status.host_name.data()
+                           : config_manager::device_name();
+        context.shared = shared;
+        context.at_start =
+            to_ms_since_boot(get_absolute_time()) < alert_events::kStartQuietMs;
+        if (event->kind == alert_events::Kind::Raised)
+        {
+            for (uint8_t i = 0U; i < console.alert_count; ++i)
+            {
+                if (console.active_alerts[i].code == static_cast<uint8_t>(event->code))
+                {
+                    context.detail = console.active_alerts[i].detail.data();
+                }
+            }
+        }
+        if (!alert_events::format(*event, context, g_publish_buffer, sizeof(g_publish_buffer)))
+        {
+            continue;
+        }
+        char topic[112] = {};
+        std::snprintf(topic, sizeof(topic), "%s/alert", g_topic_prefix);
+        std::printf("MQTT alert event: %s %s\n", alert_events::kind_name(event->kind),
+                    alert_events::code_slug(event->code));
+        return publish(topic, g_publish_buffer, PendingPublishType::AlertEvent,
+                       SensorId::Status);
+    }
+    return false;
+}
+
 /// @brief Starts the next queued availability, discovery, or state publish.
 bool start_next_publish()
 {
@@ -1771,6 +1873,11 @@ bool start_next_publish()
         return publish(sensor_name(sensor_id, SensorName::DiscoveryTopic, discovery_topic,
                                    sizeof(discovery_topic)),
                        g_publish_buffer, PendingPublishType::Discovery, sensor_id);
+    }
+
+    if (start_alert_publish())
+    {
+        return true;
     }
 
     // The other units (#210): an acceptance made here goes out first, then
@@ -1994,10 +2101,14 @@ bool update(const WifiStatus& wifi_status, const HomeAssistantStatus& home_assis
     (void)console_controller::update_home_controls(g_connected && g_controls_subscribed,
                                                    to_ms_since_boot(get_absolute_time()));
 
-    // A key press HA cannot hear now is dropped, not sent late (#151).
+    // A key press HA cannot hear now is dropped, not sent late (#151), and
+    // so is an alert event (#234): HA learns the state again from the panel.
     if (!g_connected)
     {
         while (console_controller::pop_ha_key_press().has_value())
+        {
+        }
+        while (alert_controller::pop_event().has_value())
         {
         }
     }
@@ -2083,6 +2194,17 @@ bool update(const WifiStatus& wifi_status, const HomeAssistantStatus& home_assis
         apply_pending_command();
         apply_controls_payloads();
         apply_pinters_payload();
+    }
+    // A publish that has not completed in kPublishStallMs means the session
+    // is stuck: start a fresh one, which republishes everything.
+    if (g_connected && g_request_in_flight && !is_nil_time(g_request_started_at) &&
+        absolute_time_diff_us(g_request_started_at, get_absolute_time()) >
+            static_cast<int64_t>(kPublishStallMs) * 1000)
+    {
+        std::printf("MQTT publish stalled for %lus; restarting the session\n",
+                    static_cast<unsigned long>(kPublishStallMs / 1000U));
+        reset_runtime(true);
+        return kPrevious != g_status;
     }
     if (g_connected && !g_request_in_flight)
     {

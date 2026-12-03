@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "alert_events.h"
 #include "alert_history.h"
 #include "alert_ordering.h"
 #include "cold_crash_weather.h"
@@ -165,6 +166,21 @@ struct DetailSlot
 };
 std::array<DetailSlot, kDetailSlotCount> g_detail_slots = {};
 
+/// @brief Changes waiting to go to Home Assistant (#234).
+alert_events::Queue g_events;
+
+/// @brief Queues one change to an alert for mqtt_manager to publish.
+void queue_event(AlertCode code, alert_events::Kind kind, const ActiveAlert& alert)
+{
+    alert_events::Event event;
+    event.code = code;
+    event.kind = kind;
+    event.severity = alert.severity;
+    event.count = alert.occurrence_count;
+    event.summary = alert.summary;
+    g_events.push(event);
+}
+
 /// @brief Keeps `text` for alert `code` in its shared buffer, taking a free
 /// one if it has none, and returns where it now lives.
 const char* keep_detail(AlertCode code, const char* text)
@@ -252,6 +268,8 @@ void set_alert_condition(ConsoleState& console_state, AlertCode code, bool activ
             alert_history::record(console_state.active_alerts[static_cast<size_t>(existing)],
                                   alert_history::Ending::Cleared,
                                   alert_history::local_minute(console_state.time_status));
+            queue_event(code, alert_events::Kind::Cleared,
+                        console_state.active_alerts[static_cast<size_t>(existing)]);
             erase_active_alert(console_state, static_cast<uint8_t>(existing));
         }
         return;
@@ -272,10 +290,17 @@ void set_alert_condition(ConsoleState& console_state, AlertCode code, bool activ
     if (existing >= 0)
     {
         ActiveAlert& alert = console_state.active_alerts[static_cast<size_t>(existing)];
+        const bool escalated = severity > alert.severity;
         alert.severity = severity;
         std::snprintf(alert.summary.data(), alert.summary.size(), "%s", summary);
         set_detail(alert, code, detail);
         alert.occurrence_count = g_alert_occurrences[code_idx];
+        if (escalated)
+        {
+            // Worse than when it was raised (PINTER WARM turning to FROST):
+            // worth telling again.
+            queue_event(code, alert_events::Kind::Raised, alert);
+        }
         // Existing active alerts keep their original arrival sequence/time so
         // periodic state re-evaluation does not retrigger annunciation.
         return;
@@ -301,6 +326,7 @@ void set_alert_condition(ConsoleState& console_state, AlertCode code, bool activ
                                                    : "--:--");
     std::snprintf(alert.summary.data(), alert.summary.size(), "%s", summary);
     set_detail(alert, code, detail);
+    queue_event(code, alert_events::Kind::Raised, alert);
 }
 
 /// @brief Adds one optional temperature value to a min/max range.
@@ -1299,6 +1325,8 @@ void accept_alert(ConsoleState& console_state, uint8_t index)
     const uint8_t code = console_state.active_alerts[index].code;
     alert_history::record(console_state.active_alerts[index], alert_history::Ending::Accepted,
                           alert_history::local_minute(console_state.time_status));
+    queue_event(static_cast<AlertCode>(code), alert_events::Kind::Accepted,
+                console_state.active_alerts[index]);
     suppress_alert_code(code);
     if (acceptance_latches(static_cast<AlertCode>(code)))
     {
@@ -1329,17 +1357,9 @@ uint8_t own_alerts(const ConsoleState& console_state, const ActiveAlert** top)
     for (uint8_t i = 0U; i < console_state.alert_count; ++i)
     {
         const ActiveAlert& alert = console_state.active_alerts[i];
-        switch (static_cast<AlertCode>(alert.code))
+        if (alert_events::household(static_cast<AlertCode>(alert.code)))
         {
-        case AlertCode::WeatherProviderWarning:
-        case AlertCode::WeatherTemperatureWarning:
-        case AlertCode::WeatherWindWarning:
-        case AlertCode::OfficialWeatherWarning:
-        case AlertCode::UnitOffline:
-        case AlertCode::MixedFirmware:
             continue;
-        default:
-            break;
         }
         ++count;
         if (best == nullptr || alert.severity > best->severity ||
@@ -1418,6 +1438,12 @@ void reset()
     g_alert_occurrences.fill(0U);
     g_detail_slots = {};
     g_weather_ack_ids = {};
+    g_events.clear();
+}
+
+std::optional<alert_events::Event> pop_event()
+{
+    return g_events.pop();
 }
 
 void build_list_softkeys(ConsoleState& console_state, SoftKeyMap& softkeys)
