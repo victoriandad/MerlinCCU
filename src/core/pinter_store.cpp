@@ -50,30 +50,18 @@ const PinterFlashSlot* flash_slot(uint32_t offset)
 
 PinterFlashCandidate read_candidate(uint32_t offset)
 {
-    const PinterFlashSlot* slot = flash_slot(offset);
-    if (pinter_persistence::validate_slot(*slot))
-    {
-        return {true, slot->sequence, slot->pinters};
-    }
-
-    return {false, 0, {}};
+    return pinter_persistence::candidate_from_slot(*flash_slot(offset));
 }
 
 /// @brief Writes one complete slot to flash.
 bool write_slot(uint32_t offset, const std::array<PinterStatus, kPinterCount>& pinters,
-                uint32_t sequence)
+                const PinterSyncStamp& stamp, uint32_t sequence)
 {
     uint8_t* const flash_buffer = config_manager::sector_buffer();
     std::memset(flash_buffer, 0xFF, FLASH_SECTOR_SIZE);
 
     PinterFlashSlot slot = {};
-    slot.magic = pinter_persistence::kPinterFlashMagic;
-    slot.version = pinter_persistence::kPinterFlashVersion;
-    slot.sequence = sequence;
-    slot.payload_size = sizeof(slot.pinters);
-    slot.pinters = pinters;
-    slot.crc32 = config_persistence::crc32(reinterpret_cast<const uint8_t*>(&slot.pinters),
-                                           sizeof(slot.pinters));
+    pinter_persistence::fill_slot(slot, pinters, stamp, sequence);
     std::memcpy(flash_buffer, &slot, sizeof(slot));
 
     std::printf("Pinter save: writing sequence %lu to flash offset 0x%08lX\n",
@@ -99,9 +87,9 @@ uint32_t next_save_slot_offset()
 
 } // namespace
 
-bool load(std::array<PinterStatus, kPinterCount>* out_pinters)
+bool load(std::array<PinterStatus, kPinterCount>* out_pinters, PinterSyncStamp* out_stamp)
 {
-    if (out_pinters == nullptr)
+    if (out_pinters == nullptr || out_stamp == nullptr)
     {
         return false;
     }
@@ -118,16 +106,18 @@ bool load(std::array<PinterStatus, kPinterCount>* out_pinters)
     }
 
     *out_pinters = chosen->pinters;
+    *out_stamp = chosen->stamp;
     g_sequence = chosen->sequence;
-    std::printf("Pinter state loaded from flash sequence %lu\n",
-                static_cast<unsigned long>(chosen->sequence));
+    std::printf("Pinter state loaded from flash sequence %lu, shared rev %lu\n",
+                static_cast<unsigned long>(chosen->sequence),
+                static_cast<unsigned long>(chosen->stamp.rev));
     return true;
 }
 
-bool save(const std::array<PinterStatus, kPinterCount>& pinters)
+bool save(const std::array<PinterStatus, kPinterCount>& pinters, const PinterSyncStamp& stamp)
 {
     const uint32_t next_sequence = g_sequence + 1U;
-    if (!write_slot(next_save_slot_offset(), pinters, next_sequence))
+    if (!write_slot(next_save_slot_offset(), pinters, stamp, next_sequence))
     {
         std::printf("Pinter save failed\n");
         return false;

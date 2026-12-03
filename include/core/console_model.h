@@ -1080,6 +1080,18 @@ struct PinterStatus
     bool cold_crash_used;
 };
 
+/// @brief Which version of the household's Pinter list a panel holds (#235).
+/// @details Every panel shares one list over MQTT. `rev` rises with each
+/// change; `ts` (UTC seconds, 0 without a synced clock) and `unit` break a tie
+/// between two panels that changed it while apart, so all settle on one. A
+/// panel whose list has never changed holds rev 0 and never publishes.
+struct PinterSyncStamp
+{
+    uint32_t rev;
+    uint32_t ts;
+    std::array<char, 16> unit;
+};
+
 /// @brief Captures the logical front-panel state independent of hardware wiring.
 struct ConsoleState
 {
@@ -1184,6 +1196,10 @@ struct ConsoleState
     std::array<ActiveAlert, kActiveAlertCapacity> active_alerts;
     std::array<CalendarEvent, kCalendarEventCapacity> calendar_events;
     std::array<PinterStatus, kPinterCount> pinters;
+    /// @brief The version of `pinters` this panel holds, and the highest
+    /// revision it has seen from any panel (#235).
+    PinterSyncStamp pinter_stamp;
+    uint32_t pinter_highest_seen_rev;
     std::array<ShareWatchEntry, kMaxWatchedShares> watched_shares;
     /// @brief The Controls page's list from Home Assistant (#152).
     HomeControls home_controls;

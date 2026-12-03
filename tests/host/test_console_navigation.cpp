@@ -339,7 +339,7 @@ void open_pinter_with_one_brewing_vessel()
     vessels[0].state = PinterState::Brewing;
     vessels[0].brew_start_day = 19998U;
     vessels[0].planned_brewing_days = 7U;
-    console_controller::apply_persisted_pinters(vessels);
+    console_controller::apply_persisted_pinters(vessels, PinterSyncStamp{});
     TimeStatus time = {};
     time.synced = true;
     time.local_epoch_day = 20000U;
