@@ -151,6 +151,12 @@ full 35-item catalogue, right when you actually have a pack in hand.
   `R1` is pressed, so an overdue stage just shows `0D` rather than going
   negative. The line is absent for `Idle`/`Ready`/`Consumed` vessels, or if the
   clock isn't synced yet.
+- A vessel cold crashing shows how the forecast suits the outhouse in place of
+  its ready date, for example `[Crash 1d, Frost]`: `Good` (days averaging
+  0-4 C), `Fair` (up to 8 C), `Warm` (above), or `Frost` (a low of -1 C or
+  below, or frost in the next 24 hours). With no forecast it shows the ready
+  date as before. Frost raises `PINTER FROST` (fast flash) and a mostly warm
+  cold crash `PINTER WARM` (#232).
 - `R1` is context-sensitive:
   - Selected Pinter `Idle`: labelled `START`, opens the recipe catalogue
     (`SELECT BREW` page). Shows `START\n[NO DOCK]` and is disabled when the

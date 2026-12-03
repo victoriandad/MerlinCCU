@@ -258,6 +258,7 @@ bool parse_weather(const char* json, HomeAssistantStatus& status, char& temperat
         reading.visibility_m = array_number(hourly_visibility_array, i);
         add_heavy_condition(std::atoi(code_text), reading);
         entry.hazards = weather_extremes::classify(reading, weather_extremes::Period::Hour);
+        entry.deci_celsius = weather_extremes::to_deci_celsius(reading.low_celsius);
 
         if (!weather_normalisation::format_compact_wind_text(
                 wind_text, direction_text, wind_source_unit, entry.wind_text.data(),
@@ -374,6 +375,8 @@ bool parse_weather(const char* json, HomeAssistantStatus& status, char& temperat
             reading.snow_cm = daily_number(daily_section, "\"snowfall_sum\":", i);
             add_heavy_condition(std::atoi(code_text), reading);
             entry.hazards = weather_extremes::classify(reading, weather_extremes::Period::Day);
+            entry.low_deci_celsius = weather_extremes::to_deci_celsius(reading.low_celsius);
+            entry.high_deci_celsius = weather_extremes::to_deci_celsius(reading.high_celsius);
             ++status.weather_daily_forecast_count;
         }
     }

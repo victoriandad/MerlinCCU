@@ -7,6 +7,7 @@
 #include <limits>
 #include <string_view>
 
+#include "cold_crash_weather.h"
 #include "console_controller_internal.h"
 #include "date_time_math.h"
 #include "pinter_store.h"
@@ -274,7 +275,22 @@ const char* build_slot_softkey_label(const ConsoleState& console_state, SoftKeyI
     char countdown_text[24] = {};
     format_countdown_text(console_state, pinter, countdown_text, sizeof(countdown_text));
     char stage[kPinterSlotStageCapacity] = {};
-    if (countdown_text[0] == '\0')
+    const uint32_t today = current_event_day(console_state);
+    const uint32_t target_day = pinter_scheduling::current_stage_target_day(pinter);
+    const cold_crash_weather::Rating outhouse =
+        pinter.state == PinterState::ColdCrash
+            ? cold_crash_weather::outlook(console_state.home_assistant_status, today, target_day)
+                  .rating
+            : cold_crash_weather::Rating::Unknown;
+    if (outhouse != cold_crash_weather::Rating::Unknown && today != 0U && target_day != 0U)
+    {
+        // Cold crashing outside (#232): how the forecast suits it matters
+        // more than a ready date days away, so it takes the date's place.
+        std::snprintf(stage, sizeof(stage), "%s %ud, %s", state_text,
+                      static_cast<unsigned>(target_day > today ? target_day - today : 0U),
+                      cold_crash_weather::rating_text(outhouse));
+    }
+    else if (countdown_text[0] == '\0')
     {
         std::snprintf(stage, sizeof(stage), "%s", state_text);
     }

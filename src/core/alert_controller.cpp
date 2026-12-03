@@ -7,9 +7,11 @@
 
 #include "alert_history.h"
 #include "alert_ordering.h"
+#include "cold_crash_weather.h"
 #include "config_manager.h"
 #include "console_controller_internal.h"
 #include "local_conditions.h"
+#include "pinter_scheduling.h"
 #include "softkey_builders.h"
 #include "weather_extremes.h"
 
@@ -139,6 +141,7 @@ constexpr bool detail_is_fixed(AlertCode code)
     case AlertCode::ControlFailed:
     case AlertCode::UnitOffline:
     case AlertCode::MixedFirmware:
+    case AlertCode::PinterColdCrashWeather:
     case AlertCode::Count:
         return false;
     }
@@ -352,6 +355,77 @@ std::optional<float> weather_wind_alert_maximum(const WeatherMetrics& metrics)
         max_wind_mph = metrics.forecast_max_wind_speed_mph;
     }
     return max_wind_mph;
+}
+
+/// @brief Raises PINTER FROST or PINTER WARM for Pinters cold crashing
+/// outside (#232).
+/// @details Frost in the next 24 hours is an Alert (fast flash): the beer
+/// is spoiled overnight unless the Pinters come in. A cold crash forecast
+/// too warm for most of its days is a Warning: it only runs slower. The
+/// thresholds and the outlook are cold_crash_weather's, so the Pinter page's
+/// rating and this alert agree. Needs a synced clock and current weather.
+void sync_cold_crash_weather(ConsoleState& console_state, bool weather_current, char* detail,
+                             size_t detail_size)
+{
+    const uint32_t today =
+        console_state.time_status.synced ? console_state.time_status.local_epoch_day : 0U;
+    bool frost = false;
+    bool warm = false;
+    float frost_celsius = 0.0F;
+    float warm_celsius = 0.0F;
+    char names[96] = {};
+    size_t names_length = 0U;
+    for (const PinterStatus& pinter : console_state.pinters)
+    {
+        if (pinter.state != PinterState::ColdCrash || !weather_current || today == 0U)
+        {
+            continue;
+        }
+        const cold_crash_weather::Outlook outlook = cold_crash_weather::outlook(
+            console_state.home_assistant_status, today,
+            pinter_scheduling::current_stage_target_day(pinter));
+        if (outlook.frost_celsius.has_value())
+        {
+            frost = true;
+            frost_celsius = *outlook.frost_celsius;
+        }
+        if (outlook.warm)
+        {
+            warm_celsius = warm ? std::max(warm_celsius, outlook.warm_celsius)
+                                : outlook.warm_celsius;
+            warm = true;
+        }
+        if (outlook.frost_celsius.has_value() || outlook.warm)
+        {
+            const int written =
+                std::snprintf(names + names_length, sizeof(names) - names_length, "%s%s",
+                              names_length == 0U ? "" : ", ", pinter.label.data());
+            if (written > 0)
+            {
+                names_length = std::min(sizeof(names) - 1U,
+                                        names_length + static_cast<size_t>(written));
+            }
+        }
+    }
+
+    const bool active = frost || warm;
+    if (active && frost)
+    {
+        std::snprintf(detail, detail_size,
+                      "Frost forecast for the outhouse: %d C in the next 24 hours.\n"
+                      "Cold crashing outside: %s.\nBring them in or insulate them tonight.",
+                      static_cast<int>(std::lround(frost_celsius)), names);
+    }
+    else if (active)
+    {
+        std::snprintf(detail, detail_size,
+                      "Too warm to cold crash well: about %d C on most days left.\n"
+                      "Cold crashing outside: %s.\nGive the cold crash a day longer.",
+                      static_cast<int>(std::lround(warm_celsius)), names);
+    }
+    set_alert_condition(console_state, AlertCode::PinterColdCrashWeather, active,
+                        frost ? AlertSeverity::Alert : AlertSeverity::Warning,
+                        frost ? "PINTER FROST" : "PINTER WARM", active ? detail : "");
 }
 
 /// @brief Formats the operator-facing temperature alert detail.
@@ -896,6 +970,9 @@ void sync(ConsoleState& console_state)
     set_alert_condition(console_state, AlertCode::OfficialWeatherWarning, official_warning,
                         warning_level_severity(warnings.level), warnings.summary.data(),
                         official_warning ? alert_detail_scratch : "");
+
+    sync_cold_crash_weather(console_state, weather_alert_data_current, alert_detail_scratch,
+                            sizeof(alert_detail_scratch));
 
     const bool mqtt_enabled = config_manager::settings().mqtt_enabled;
     const MqttConnectionState mqtt_state = console_state.mqtt_status.state;

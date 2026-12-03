@@ -181,6 +181,7 @@ void clear_weather_forecast(HomeAssistantStatus& status)
         entry.wind_text.fill('\0');
         entry.condition_text.fill('\0');
         entry.hazards = weather_extremes::kNone;
+        entry.deci_celsius = kNoForecastTemperature;
     }
 }
 
@@ -194,6 +195,8 @@ void clear_weather_daily_forecast(HomeAssistantStatus& status)
         entry.wind_text.fill('\0');
         entry.condition_text.fill('\0');
         entry.hazards = weather_extremes::kNone;
+        entry.low_deci_celsius = kNoForecastTemperature;
+        entry.high_deci_celsius = kNoForecastTemperature;
     }
 }
 
@@ -354,6 +357,8 @@ bool parse_hourly_forecast_response(const char* json, HomeAssistantStatus& statu
         }
         status.weather_forecast[status.weather_forecast_count].hazards =
             weather_extremes::classify(reading, weather_extremes::Period::Hour);
+        status.weather_forecast[status.weather_forecast_count].deci_celsius =
+            weather_extremes::to_deci_celsius(reading.low_celsius);
 
         ++status.weather_forecast_count;
         cursor = object_end + 1;
@@ -496,6 +501,8 @@ bool parse_daily_forecast_response(const char* json, HomeAssistantStatus& status
         (void)add_precipitation_and_gust(object_json, condition_text, wind_source_unit, kMmPerUnit,
                                          reading);
         entry.hazards = weather_extremes::classify(reading, weather_extremes::Period::Day);
+        entry.low_deci_celsius = weather_extremes::to_deci_celsius(reading.low_celsius);
+        entry.high_deci_celsius = weather_extremes::to_deci_celsius(reading.high_celsius);
 
         ++status.weather_daily_forecast_count;
         cursor = object_end + 1;
