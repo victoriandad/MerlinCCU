@@ -77,8 +77,10 @@ constexpr uint32_t kSessionIdleTimeoutMs = 1200U;
 // Once a reply is being sent, progress waits on the client's ACKs. On a weak
 // Wi-Fi link one lost segment waits a full lwIP retransmission timeout (about
 // 1-3 s) before it is resent, so the 1.2 s limit cut larger pages (the home
-// page, the preview) off part-way. Preview frames are not held up by this:
-// a new connection still pre-empts a low-priority reply (on_accept).
+// page, the preview) off part-way. A firmware upload waits on the sender's
+// retransmissions the same way, so it gets the longer limit too. Preview
+// frames are not held up by this: a new connection still pre-empts a
+// low-priority reply (on_accept).
 constexpr uint32_t kResponseIdleTimeoutMs = 8000U;
 // tcp_poll's interval is in units of lwIP's coarse TCP timer (~500 ms), not
 // milliseconds directly; 1 is the finest granularity available without
@@ -4193,8 +4195,9 @@ err_t on_poll(void* arg, tcp_pcb* pcb)
         return ERR_OK;
     }
 
-    const uint32_t timeout_ms =
-        session->response_len > 0U ? kResponseIdleTimeoutMs : kSessionIdleTimeoutMs;
+    const uint32_t timeout_ms = (session->response_len > 0U || session->ota_upload)
+                                    ? kResponseIdleTimeoutMs
+                                    : kSessionIdleTimeoutMs;
     const int64_t idle_us = absolute_time_diff_us(session->last_activity, get_absolute_time());
     if (idle_us < static_cast<int64_t>(timeout_ms) * 1000)
     {
