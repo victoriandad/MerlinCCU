@@ -279,6 +279,7 @@ HOST_TEST(every_page_is_reachable_and_back_step_returns_to_a_page_that_leads_the
         static_cast<int>(MenuPage::AlertHistory),        // From the Alert list.
         static_cast<int>(MenuPage::AlertHistoryDetail),  // Needs a past alert.
         static_cast<int>(MenuPage::LocalConditionGraph), // Needs sensor readings.
+        static_cast<int>(MenuPage::PinterStage),         // Needs a Pinter in use.
     };
 
     std::set<int> reached;
@@ -365,7 +366,9 @@ HOST_TEST(pinter_reset_needs_confirmation_and_cancel_or_back_step_keep_the_vesse
     open_pinter_with_one_brewing_vessel();
     EXPECT_EQ(static_cast<int>(page()), static_cast<int>(MenuPage::Pinter));
 
-    press(ButtonId::RightMiddle); // R3: RESET
+    press(ButtonId::RightMiddle); // R3: STAGE
+    EXPECT_EQ(static_cast<int>(page()), static_cast<int>(MenuPage::PinterStage));
+    press(ButtonId::RightLower); // R4: RESET
     EXPECT_TRUE(console_controller::state().pinter_reset_confirming);
     EXPECT_TRUE(vessel_one_state() == PinterState::Brewing);
     EXPECT_FALSE(console_controller::flush_pending_pinter_save());
@@ -384,18 +387,58 @@ HOST_TEST(pinter_reset_needs_confirmation_and_cancel_or_back_step_keep_the_vesse
     EXPECT_FALSE(console_controller::state().pinter_reset_confirming);
     EXPECT_TRUE(vessel_one_state() == PinterState::Brewing);
 
-    press(ButtonId::RightMiddle);
+    press(ButtonId::RightLower);
     press(ButtonId::BackStep);
     EXPECT_FALSE(console_controller::state().pinter_reset_confirming);
-    EXPECT_EQ(static_cast<int>(page()), static_cast<int>(MenuPage::Pinter));
+    EXPECT_EQ(static_cast<int>(page()), static_cast<int>(MenuPage::PinterStage));
     EXPECT_TRUE(vessel_one_state() == PinterState::Brewing);
     EXPECT_FALSE(console_controller::flush_pending_pinter_save());
 
-    press(ButtonId::RightMiddle);
+    press(ButtonId::RightLower);
     press(ButtonId::RightBottom); // R5: RESET (confirm)
     EXPECT_FALSE(console_controller::state().pinter_reset_confirming);
     EXPECT_TRUE(vessel_one_state() == PinterState::Idle);
+    // An Idle vessel has no stage: back to the Pinter page.
+    EXPECT_EQ(static_cast<int>(page()), static_cast<int>(MenuPage::Pinter));
     EXPECT_TRUE(console_controller::flush_pending_pinter_save());
+}
+
+HOST_TEST(pinter_stage_page_sets_the_stage_back_and_keeps_its_date)
+{
+    // The mistake from #236: a cold-crashing Pinter pressed on into
+    // conditioning. STAGE > COLD CRASH puts it back with its start date.
+    start_fresh();
+    std::array<PinterStatus, kPinterCount> vessels = {};
+    vessels[0].state = PinterState::Conditioning;
+    vessels[0].brew_start_day = 19990U;
+    vessels[0].cold_crash_start_day = 19998U;
+    vessels[0].conditioning_start_day = 20000U;
+    vessels[0].planned_cold_crash_days = 1U;
+    vessels[0].planned_conditioning_days = 5U;
+    vessels[0].cold_crash_used = true;
+    console_controller::apply_persisted_pinters(vessels, PinterSyncStamp{});
+    TimeStatus time = {};
+    time.synced = true;
+    time.local_epoch_day = 20000U;
+    (void)console_controller::set_time_status(time);
+    (void)console_controller::flush_pending_pinter_save();
+    press(ButtonId::LeftLower); // Home L4: PINTER
+
+    EXPECT_TRUE(std::string(key(SoftKeyId::Right3).label).find("Conditioning") !=
+                std::string::npos);
+    press(ButtonId::RightMiddle); // R3: STAGE
+    EXPECT_EQ(static_cast<int>(page()), static_cast<int>(MenuPage::PinterStage));
+    EXPECT_TRUE(key(SoftKeyId::Left3).inverted); // CONDITIONING is current
+    EXPECT_TRUE(opens_page(key(SoftKeyId::Right5), MenuPage::Home)); // NAV-2
+
+    press(ButtonId::LeftUpper); // L2: COLD CRASH
+    const PinterStatus& pinter = console_controller::state().pinters[0];
+    EXPECT_TRUE(pinter.state == PinterState::ColdCrash);
+    EXPECT_EQ(pinter.cold_crash_start_day, 19998U);
+    EXPECT_EQ(pinter.conditioning_start_day, 0U);
+    EXPECT_TRUE(key(SoftKeyId::Left2).inverted);
+    EXPECT_TRUE(console_controller::flush_pending_pinter_save(1764790000U));
+    EXPECT_EQ(console_controller::state().pinter_stamp.rev, 1U);
 }
 
 HOST_TEST(pinter_page_leaves_keys_blank_when_they_cannot_act)
@@ -410,7 +453,7 @@ HOST_TEST(pinter_page_leaves_keys_blank_when_they_cannot_act)
                                                        std::string::npos);
         }
     }
-    EXPECT_TRUE(key(SoftKeyId::Right3).label[0] == '\0'); // RESET
+    EXPECT_TRUE(key(SoftKeyId::Right3).label[0] == '\0'); // STAGE
     EXPECT_TRUE(key(SoftKeyId::Right2).label[0] == '\0'); // -1 DAY
     EXPECT_TRUE(key(SoftKeyId::Right4).label[0] == '\0'); // +1 DAY
 }

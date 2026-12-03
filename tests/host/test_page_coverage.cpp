@@ -101,6 +101,7 @@ constexpr std::array<const char*, kPageCount> kPageNames = {
     "alert_history_detail",
     "status_units",
     "tap_test",
+    "pinter_stage",
 };
 
 void press(ButtonId id)
@@ -724,6 +725,9 @@ HOST_TEST(
         // Needs calendar events, and nothing feeds them to the controller
         // until calendar ingestion lands (#8); see calendar_detail_page.
         static_cast<int>(MenuPage::CalendarDetail),
+        // Needs a Pinter in use, and the fixture's are all Idle; see
+        // pinter_stage_page and pinter_stage_page_fridge_full.
+        static_cast<int>(MenuPage::PinterStage),
     };
 
     // Exploring presses every key, including ones that change settings, so

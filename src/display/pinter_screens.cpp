@@ -50,14 +50,25 @@ void draw_pinter_page(uint8_t* fb, const ConsoleState& console_state)
     case MenuPage::PinterSelectBrew:
         // Recipes are item keys; the body is empty.
         return;
-    case MenuPage::Pinter:
+    case MenuPage::PinterStage:
     {
         if (console_state.pinter_reset_confirming)
         {
             draw_reset_confirmation(fb, console_state);
             return;
         }
-
+        // Which vessel the stage keys act on goes in the footer (#236): the
+        // header holds only the page title, and every key names a stage.
+        const uint8_t index = console_state.selected_pinter_index < console_state.pinters.size()
+                                  ? console_state.selected_pinter_index
+                                  : 0U;
+        screens::draw_centered_text(fb, ui_layout::kCentreX, ui_layout::kFooterLineY,
+                                    console_state.pinters[index].label.data(),
+                                    TextStyle::Footer);
+        return;
+    }
+    case MenuPage::Pinter:
+    {
         // The body is blank on this page -- status is carried by the softkey
         // labels -- except when the primary action is blocked by a capacity
         // limit, since a two-line softkey hint is easy to press right past.

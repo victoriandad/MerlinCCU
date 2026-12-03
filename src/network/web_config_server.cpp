@@ -3509,6 +3509,8 @@ const char* debug_active_page_token(MenuPage page)
         return "PinterSelectBrew";
     case MenuPage::PinterStartTiming:
         return "PinterStartTiming";
+    case MenuPage::PinterStage:
+        return "PinterStage";
     default:
         return "Other";
     }

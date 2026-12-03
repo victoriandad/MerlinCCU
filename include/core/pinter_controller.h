@@ -49,6 +49,10 @@ void clamp_list_page(uint8_t& page_index, size_t item_count);
 /// @brief Returns a concise state label for Pinter softkeys.
 const char* state_selection_text(PinterState state);
 
+/// @brief Returns a stage's name in full, mixed case, as a bracketed value
+/// (`Cold crash`), for the STAGE key and the log.
+const char* stage_text(PinterState state);
+
 /// @brief Counts Pinters currently occupying a brew dock.
 uint8_t brew_dock_count(const ConsoleState& console_state);
 
@@ -119,6 +123,10 @@ bool apply_primary_action(ConsoleState& console_state);
 /// @brief Clears the selected Pinter back to idle after a mistaken manual event.
 bool reset_selected(ConsoleState& console_state);
 
+/// @brief Puts the selected Pinter straight into `target` (#236); see
+/// pinter_scheduling::set_stage(). Saved and shared like any other change.
+bool set_selected_stage(ConsoleState& console_state, PinterState target);
+
 /// @brief Nudges the selected Pinter's current stage target date by one day.
 bool nudge_selected_day(ConsoleState& console_state, int delta);
 
@@ -145,6 +153,8 @@ void enter_select_brew(ConsoleState& console_state);
 void build_pinter_softkeys(ConsoleState& console_state, SoftKeyMap& softkeys);
 void build_select_brew_softkeys(ConsoleState& console_state, SoftKeyMap& softkeys);
 void build_start_timing_softkeys(ConsoleState& console_state, SoftKeyMap& softkeys);
+/// @brief Pinter Stage: the four stages as option keys, RESET at R4.
+void build_stage_softkeys(ConsoleState& console_state, SoftKeyMap& softkeys);
 /// @}
 
 } // namespace pinter_controller
