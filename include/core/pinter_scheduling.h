@@ -46,13 +46,14 @@ bool primary_action_enabled(const PinterStatus& pinter, uint8_t dock_count, uint
 struct SummaryCounts
 {
     uint8_t brewing;
+    uint8_t cold_crash;
     uint8_t conditioning;
     uint8_t ready;
 };
 
 /// @brief Counts the user-facing Pinter workflow buckets used on Home.
-/// @details Any pre-conditioning hold state (cold crash) remains grouped with
-/// brewing for this summary.
+/// @details Cold crash has its own count: a vessel cold crashing is out of
+/// the dock, often outside, and needs moving on soon.
 SummaryCounts summarize(const std::array<PinterStatus, kPinterCount>& pinters);
 
 /// @brief Advances one non-Idle vessel to its next real-world stage in place.

@@ -297,7 +297,8 @@ const char* build_home_softkey_label(SoftKeyId key, const ConsoleState& console_
     size_t buffer_capacity = 0U;
     char* buffer = cci::dynamic_softkey_label_buffer(key, buffer_capacity);
     // One stage in words (LBL-4), the one most worth acting on: beer that is
-    // ready, then conditioning, then brewing. The Pinter page has the rest.
+    // ready, then conditioning, then cold crashing, then brewing. The Pinter
+    // page has the rest.
     const pinter_scheduling::SummaryCounts counts = summary_counts(console_state);
     if (counts.ready > 0U)
     {
@@ -308,6 +309,11 @@ const char* build_home_softkey_label(SoftKeyId key, const ConsoleState& console_
     {
         std::snprintf(buffer, buffer_capacity, "PINTER\n[%u conditioning]",
                       static_cast<unsigned>(counts.conditioning));
+    }
+    else if (counts.cold_crash > 0U)
+    {
+        std::snprintf(buffer, buffer_capacity, "PINTER\n[%u cold crash]",
+                      static_cast<unsigned>(counts.cold_crash));
     }
     else if (counts.brewing > 0U)
     {

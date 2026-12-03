@@ -87,15 +87,17 @@ bool primary_action_enabled(const PinterStatus& pinter, uint8_t dock_count, uint
 
 SummaryCounts summarize(const std::array<PinterStatus, kPinterCount>& pinters)
 {
-    SummaryCounts counts = {0U, 0U, 0U};
+    SummaryCounts counts = {0U, 0U, 0U, 0U};
 
     for (const PinterStatus& pinter : pinters)
     {
         switch (pinter.state)
         {
         case PinterState::Brewing:
-        case PinterState::ColdCrash:
             ++counts.brewing;
+            break;
+        case PinterState::ColdCrash:
+            ++counts.cold_crash;
             break;
         case PinterState::Conditioning:
             ++counts.conditioning;
