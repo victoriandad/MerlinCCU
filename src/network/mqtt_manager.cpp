@@ -113,6 +113,7 @@ enum class SensorId : uint8_t
     Display,
     Page,
     Message,
+    WebConfig,
     Count,
 };
 
@@ -208,6 +209,7 @@ constexpr SensorDescriptor kSensorDescriptors[] = {
     {nullptr, nullptr, nullptr, false, nullptr, Target::Display},
     {nullptr, nullptr, nullptr, false, nullptr, Target::Page},
     {nullptr, nullptr, nullptr, false, nullptr, Target::Message},
+    {nullptr, nullptr, nullptr, false, nullptr, Target::WebConfig},
 };
 
 /// @brief An entity's slug, from its descriptor or its command target.
@@ -1419,6 +1421,9 @@ void update_sensor_values(const WifiStatus& wifi_status,
         page_value = mqtt_commands::page_option(page);
     }
     set_value(SensorId::Page, mqtt_commands::option_name(Target::Page, page_value.value_or(0U)));
+    set_value(SensorId::WebConfig,
+              mqtt_commands::option_name(
+                  Target::WebConfig, config_manager::settings().remote_config_enabled ? 1U : 0U));
 
     // Time is not published yet, but keeping the parameter in the updater makes
     // the future sensor expansion path obvious.

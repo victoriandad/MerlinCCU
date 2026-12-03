@@ -27,6 +27,9 @@ enum class Target : uint8_t
     Display,
     Page,
     Message,
+    /// The panel's own web page (REMOTE CONFIG), so HA can turn it back on
+    /// when nobody can reach the panel's keys.
+    WebConfig,
     Count,
 };
 
@@ -59,7 +62,8 @@ struct Message
 struct Command
 {
     Target target = Target::AlertLamp;
-    /// LampSetting, BrightnessLevel, DisplaySetting or MenuPage, by target.
+    /// LampSetting, BrightnessLevel, DisplaySetting, MenuPage, or 0/1 for
+    /// WebConfig (disabled/enabled), by target.
     uint8_t value = 0U;
     Message message = {};
 };

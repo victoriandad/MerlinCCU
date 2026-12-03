@@ -1103,12 +1103,12 @@ void build_config_page(const char* message)
 
     (void)append(
         cursor, remaining,
-        "<section class=\"card\"><h2>Remote Access</h2><input type=\"hidden\" "
-        "name=\"remote_config_present\" value=\"1\"><label class=\"check\"><input "
-        "type=\"checkbox\" name=\"remote_config\" %s>Enable local web configuration "
-        "server</label><p class=\"hint\">Disable this if you only want setup changes to "
-        "come from the front panel.</p>",
-        cfg.remote_config_enabled ? "checked" : "");
+        // No switch for this page here: turning it off from the page itself
+        // leaves no way back from a browser. The panel's REMOTE CONFIG key or
+        // Home Assistant's Web config control turn it off and on.
+        "<section class=\"card\"><h2>Remote Access</h2><p class=\"hint\">To turn this web "
+        "page off, use REMOTE CONFIG on the panel's Settings page, or Web config in Home "
+        "Assistant, which can also turn it back on.</p>");
 
     // Web PIN (#158). Never echoed: the boxes are always empty.
     if (cfg.web_pin_set)
@@ -3012,8 +3012,7 @@ const char* handle_config_post(const char* body)
 {
     std::printf("Web config POST received: %u bytes\n", body != nullptr ? std::strlen(body) : 0U);
 
-    if (!form_has_key(body, "config_form_marker") ||
-        !form_has_key(body, "remote_config_present") || !form_has_key(body, "ha_enabled_present") ||
+    if (!form_has_key(body, "config_form_marker") || !form_has_key(body, "ha_enabled_present") ||
         !form_has_key(body, "mqtt_enabled_present") ||
         !form_has_key(body, "shares_feed_enabled_present"))
     {
@@ -3067,7 +3066,6 @@ const char* handle_config_post(const char* body)
             return error;
         }
     }
-    cfg.remote_config_enabled = form_has_key(body, "remote_config");
 
     if (get_form_value(body, "wifi_ssid", value, sizeof(value)))
     {
@@ -3433,6 +3431,20 @@ bool handle_button_post(const char* body, char* message, size_t message_size)
     {
         std::snprintf(message, message_size, "Unknown button type '%s'.", type_text);
         return false;
+    }
+
+    // The preview runs on this page's own server, so turning REMOTE CONFIG off
+    // from it would cut the preview off mid-click with no way back from the
+    // browser. That key works only on the panel itself; HA's Web config
+    // control can also turn the page on again.
+    const auto key_index = static_cast<size_t>(id);
+    if (type == ButtonEventType::Pressed && key_index < static_cast<size_t>(SoftKeyId::Count) &&
+        console_controller::state().softkeys[key_index].route == SoftKeyRoute::ToggleRemoteConfig &&
+        config_manager::settings().remote_config_enabled)
+    {
+        std::snprintf(message, message_size,
+                      "REMOTE CONFIG can only be turned off on the panel itself.");
+        return true;
     }
 
     const ButtonEvent event = {id, type};
