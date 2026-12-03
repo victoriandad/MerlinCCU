@@ -409,11 +409,13 @@ Safety rules:
 Network support is currently development-friendly rather than hardened. The
 remaining hardening work is tracked in GitHub Issues rather than in this file.
 
-The local web configuration page (`/config`) has no login of any kind -- any
-device on the local network can view and change settings. A "Remote Access"
-toggle on that page (`remote_config_enabled`) controls whether the web server
-runs at all; turn it off if you only want setup changes to come from the
-front panel. Flash contents (including saved Wi-Fi/MQTT/Home Assistant
+The local web configuration page (`/config`) is open to any device on the
+local network unless a web PIN is set (docs/web-access.md). REMOTE CONFIG on
+the panel's Settings page, or the Web config entity in Home Assistant
+(`remote_config_enabled`), controls whether the web server runs at all; turn
+it off if you only want setup changes to come from the front panel. The web
+page and its preview cannot turn it off themselves, as nothing in a browser
+could turn it back on. Flash contents (including saved Wi-Fi/MQTT/Home Assistant
 credentials) are stored as plaintext, so treat a device with physical or
 debug-port access as having those credentials exposed.
 
