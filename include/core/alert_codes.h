@@ -46,6 +46,8 @@ enum class AlertCode : uint8_t
     MixedFirmware,
     /// The room's VOC Index has been Poor for kAirQualityPoorSamples (#157).
     AirQualityPoor,
+    /// A Pinter cold crashing outside faces frost or a warm spell (#232).
+    PinterColdCrashWeather,
     Count,
 };
 

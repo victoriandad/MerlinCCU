@@ -275,6 +275,9 @@ inline constexpr size_t kWeatherDailyForecastEntryCount = 10;
 /// week the alert has always covered, not the far end of the Daily list.
 inline constexpr size_t kWeatherWarningForecastDays = 7;
 
+/// @brief A forecast temperature the provider did not give.
+inline constexpr int16_t kNoForecastTemperature = INT16_MIN;
+
 /// @brief One compact hourly forecast entry for the dedicated weather page.
 struct WeatherForecastEntry
 {
@@ -284,6 +287,9 @@ struct WeatherForecastEntry
     std::array<char, 20> condition_text;
     /// Exceptional weather in this hour (weather_extremes::Hazards, #202).
     uint8_t hazards;
+    /// The hour's temperature in tenths of a degree C, for rules that need a
+    /// number rather than display text (the cold-crash outlook, #232).
+    int16_t deci_celsius = kNoForecastTemperature;
 };
 
 /// @brief Compares two forecast rows field-by-field.
@@ -293,18 +299,22 @@ inline bool operator==(const WeatherForecastEntry& lhs, const WeatherForecastEnt
 {
     return lhs.time_text == rhs.time_text && lhs.temperature_text == rhs.temperature_text &&
            lhs.wind_text == rhs.wind_text && lhs.condition_text == rhs.condition_text &&
-           lhs.hazards == rhs.hazards;
+           lhs.hazards == rhs.hazards && lhs.deci_celsius == rhs.deci_celsius;
 }
 
 /// @brief One compact daily forecast entry used by the Daily weather period.
 struct WeatherDailyForecastEntry
 {
+    /// The day as `YYYY-MM-DD`.
     std::array<char, 11> date_text;
     std::array<char, 16> temperature_text;
     std::array<char, 8> wind_text;
     std::array<char, 20> condition_text;
     /// Exceptional weather on this day (weather_extremes::Hazards, #202).
     uint8_t hazards;
+    /// The day's low and high in tenths of a degree C (#232).
+    int16_t low_deci_celsius = kNoForecastTemperature;
+    int16_t high_deci_celsius = kNoForecastTemperature;
 };
 
 /// @brief Compares two daily forecast rows field-by-field.
@@ -312,7 +322,8 @@ inline bool operator==(const WeatherDailyForecastEntry& lhs, const WeatherDailyF
 {
     return lhs.date_text == rhs.date_text && lhs.temperature_text == rhs.temperature_text &&
            lhs.wind_text == rhs.wind_text && lhs.condition_text == rhs.condition_text &&
-           lhs.hazards == rhs.hazards;
+           lhs.hazards == rhs.hazards && lhs.low_deci_celsius == rhs.low_deci_celsius &&
+           lhs.high_deci_celsius == rhs.high_deci_celsius;
 }
 
 /// @brief Typed weather values used for provider-neutral alert rules.

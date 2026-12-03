@@ -1,5 +1,6 @@
 #pragma once
 
+#include <climits>
 #include <cstdint>
 #include <optional>
 
@@ -78,6 +79,18 @@ struct Reading
 
 /// @brief Returns the hazards a row's figures cross.
 Hazards classify(const Reading& reading, Period period);
+
+/// @brief A temperature as a forecast row stores it: tenths of a degree C,
+/// or kNoForecastTemperature (`INT16_MIN`) when missing or out of range.
+constexpr int16_t to_deci_celsius(std::optional<float> celsius)
+{
+    if (!celsius.has_value() || *celsius < -300.0F || *celsius > 300.0F)
+    {
+        return INT16_MIN;
+    }
+    const float tenths = *celsius * 10.0F;
+    return static_cast<int16_t>(tenths < 0.0F ? tenths - 0.5F : tenths + 0.5F);
+}
 
 /// @brief True when a temperature is extreme cold.
 constexpr bool is_cold(float celsius)
