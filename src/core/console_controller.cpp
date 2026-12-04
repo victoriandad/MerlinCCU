@@ -431,12 +431,17 @@ void update_lamps_from_state()
     }
     else
     {
+        // Each severity has its own pattern, so the lamp says how urgent it
+        // is before anyone reads the list (#233): a Message, often a passing
+        // blip, is a steady light rather than a flash.
         switch (highest_severity)
         {
         case AlertSeverity::None:
             g_console_state.lamps[lamp_index(LampId::AlertLamp)] = LampMode::Off;
             break;
         case AlertSeverity::Message:
+            g_console_state.lamps[lamp_index(LampId::AlertLamp)] = LampMode::On;
+            break;
         case AlertSeverity::Warning:
             g_console_state.lamps[lamp_index(LampId::AlertLamp)] = LampMode::FlashSlow;
             break;
@@ -464,9 +469,18 @@ void update_lamps_from_state()
 
     // Backlights are modeled as simple on/off lamps for now because the UI only
     // needs to show whether brightness is disabled, not the PWM details.
+    // An unaccepted Alert also flashes the key backlight fast, so it shows
+    // across the room (#233); accepting it restores the chosen level. A
+    // backlight set Off stays dark, and HA holding the ALRT lamp to anything
+    // but auto (a quiet night, say) keeps the keys still too.
+    // TODO(#229, #80): nothing drives the key backlight yet; its driver is to
+    // follow this mode (flashing between the chosen level and off).
+    const bool backlight_on = g_console_state.key_backlight_brightness != BrightnessLevel::Off;
+    const bool alert_flash = !annunciation.suppressed &&
+                             highest_severity == AlertSeverity::Alert &&
+                             g_console_state.lamp_overrides[0] == LampOverride::Auto; // [0]: ALRT
     g_console_state.lamps[lamp_index(LampId::KeyBacklight)] =
-        (g_console_state.key_backlight_brightness == BrightnessLevel::Off) ? LampMode::Off
-                                                                           : LampMode::On;
+        !backlight_on ? LampMode::Off : (alert_flash ? LampMode::FlashFast : LampMode::On);
 
     g_console_state.lamps[lamp_index(LampId::PanelBacklight)] =
         (g_console_state.panel_brightness == BrightnessLevel::Off) ? LampMode::Off : LampMode::On;

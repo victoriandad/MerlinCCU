@@ -506,6 +506,14 @@ HOST_TEST(display_lag_needs_five_consecutive_slow_samples)
 
     feed_display_timing(state, kBenchSlowFrameRateHz);
     EXPECT_TRUE(has_alert(state, AlertCode::DisplayPipelineLag));
+    // Display speed only, so a Message: a steady lamp (#233).
+    for (uint8_t i = 0U; i < state.alert_count; ++i)
+    {
+        if (state.active_alerts[i].code == static_cast<uint8_t>(AlertCode::DisplayPipelineLag))
+        {
+            EXPECT_TRUE(state.active_alerts[i].severity == AlertSeverity::Message);
+        }
+    }
 }
 
 HOST_TEST(display_lag_ignores_a_single_slow_sample)

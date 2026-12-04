@@ -865,7 +865,8 @@ void sync(ConsoleState& console_state)
          std::strcmp(console_state.home_assistant_status.tracked_entity_state.data(),
                      "unavailable") == 0);
     set_alert_condition(console_state, AlertCode::HomeAssistantEntityMissing, tracked_entity_missing,
-                        AlertSeverity::Warning, "HA ENTITY",
+                        // Set-up, not a fault: one entity is missing (#233).
+                        AlertSeverity::Message, "HA ENTITY",
                         "Tracked Home Assistant entity is missing or unavailable.\nCheck the "
                         "entity id in settings and HA integration state.");
 
@@ -1087,7 +1088,8 @@ void sync(ConsoleState& console_state)
                       static_cast<unsigned>(display_timing.nominal_frame_rate_hz));
     }
     set_alert_condition(console_state, AlertCode::DisplayPipelineLag, display_pipeline_lag,
-                        AlertSeverity::Warning, "DISPLAY LAG",
+                        // Display speed only; nothing is lost (#233).
+                        AlertSeverity::Message, "DISPLAY LAG",
                         display_pipeline_lag ? alert_detail_scratch : "");
 
     const StackStatus& stack = console_state.stack_status;
