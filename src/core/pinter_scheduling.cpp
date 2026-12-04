@@ -24,17 +24,41 @@ bool uses_fridge(PinterState state)
     return state == PinterState::Conditioning || state == PinterState::Ready;
 }
 
+bool occupies_fridge(const PinterStatus& pinter)
+{
+    return uses_fridge(pinter.state) ||
+           (pinter.state == PinterState::ColdCrash && pinter.cold_crash_in_fridge);
+}
+
 uint8_t fridge_count(const std::array<PinterStatus, kPinterCount>& pinters)
 {
     uint8_t count = 0U;
     for (const PinterStatus& pinter : pinters)
     {
-        if (uses_fridge(pinter.state))
+        if (occupies_fridge(pinter))
         {
             ++count;
         }
     }
     return count;
+}
+
+uint8_t fridge_cold_crash_count(const std::array<PinterStatus, kPinterCount>& pinters)
+{
+    uint8_t count = 0U;
+    for (const PinterStatus& pinter : pinters)
+    {
+        if (pinter.state == PinterState::ColdCrash && pinter.cold_crash_in_fridge)
+        {
+            ++count;
+        }
+    }
+    return count;
+}
+
+bool cold_crashing_outside(const PinterStatus& pinter)
+{
+    return pinter.state == PinterState::ColdCrash && !pinter.cold_crash_in_fridge;
 }
 
 bool has_pending_cold_crash(const PinterStatus& pinter)
@@ -57,6 +81,11 @@ bool can_enter_fridge(const PinterStatus& pinter, uint8_t fridge_count)
     if (pinter.state != PinterState::Brewing && pinter.state != PinterState::ColdCrash)
     {
         return false;
+    }
+    if (occupies_fridge(pinter))
+    {
+        // Cold crashing in the fridge: it keeps its slot to condition.
+        return true;
     }
 
     return fridge_count < kPinterFridgeCapacity;
@@ -123,9 +152,11 @@ bool advance_non_idle(PinterStatus& pinter, uint32_t today_epoch_day, uint8_t fr
     case PinterState::Brewing:
         if (has_pending_cold_crash(pinter))
         {
+            // Outside unless moved: the fridge has room for one cold crash.
             pinter.state = PinterState::ColdCrash;
             pinter.cold_crash_start_day = today_epoch_day;
             pinter.cold_crash_used = true;
+            pinter.cold_crash_in_fridge = false;
             return true;
         }
         if (!can_enter_fridge(pinter, fridge_count))
@@ -142,6 +173,7 @@ bool advance_non_idle(PinterStatus& pinter, uint32_t today_epoch_day, uint8_t fr
         }
         pinter.state = PinterState::Conditioning;
         pinter.conditioning_start_day = today_epoch_day;
+        pinter.cold_crash_in_fridge = false;
         return true;
     case PinterState::Conditioning:
         pinter.state = PinterState::Ready;
@@ -160,6 +192,7 @@ bool advance_non_idle(PinterStatus& pinter, uint32_t today_epoch_day, uint8_t fr
         pinter.planned_cold_crash_days = 0U;
         pinter.planned_conditioning_days = 0U;
         pinter.cold_crash_used = false;
+        pinter.cold_crash_in_fridge = false;
         return true;
     }
 
@@ -183,6 +216,7 @@ bool reset(PinterStatus& pinter, uint8_t default_brew_index)
     pinter.planned_cold_crash_days = 0U;
     pinter.planned_conditioning_days = 0U;
     pinter.cold_crash_used = false;
+    pinter.cold_crash_in_fridge = false;
     return true;
 }
 
@@ -265,8 +299,7 @@ StageBlock stage_block(const PinterStatus& pinter, PinterState target, uint8_t d
     {
         return StageBlock::NotAllowed;
     }
-    if (uses_fridge(target) && !uses_fridge(pinter.state) &&
-        fridge_count >= kPinterFridgeCapacity)
+    if (uses_fridge(target) && !occupies_fridge(pinter) && fridge_count >= kPinterFridgeCapacity)
     {
         return StageBlock::FridgeFull;
     }
@@ -322,7 +355,35 @@ bool set_stage(PinterStatus& pinter, PinterState target, uint32_t today_epoch_da
     case PinterState::Consumed:
         return false;
     }
+    // A cold crash set here starts outside, as one started with COLD CRASH.
+    pinter.cold_crash_in_fridge = false;
     pinter.state = target;
+    return true;
+}
+
+PlaceBlock place_block(const PinterStatus& pinter, uint8_t fridge_count,
+                       uint8_t fridge_cold_crash_count)
+{
+    if (pinter.state != PinterState::ColdCrash)
+    {
+        return PlaceBlock::NotCrashing;
+    }
+    if (!pinter.cold_crash_in_fridge && (fridge_count >= kPinterFridgeCapacity ||
+                                         fridge_cold_crash_count >= kPinterFridgeColdCrashCapacity))
+    {
+        return PlaceBlock::FridgeFull;
+    }
+    return PlaceBlock::None;
+}
+
+bool toggle_crash_place(PinterStatus& pinter, uint8_t fridge_count,
+                        uint8_t fridge_cold_crash_count)
+{
+    if (place_block(pinter, fridge_count, fridge_cold_crash_count) != PlaceBlock::None)
+    {
+        return false;
+    }
+    pinter.cold_crash_in_fridge = !pinter.cold_crash_in_fridge;
     return true;
 }
 

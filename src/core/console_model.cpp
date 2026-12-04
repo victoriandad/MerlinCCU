@@ -99,6 +99,7 @@ void set_pinter(PinterStatus& pinter, const char* label)
     std::snprintf(pinter.label.data(), pinter.label.size(), "%s", label);
     pinter.state = PinterState::Idle;
     pinter.brew_index = kDefaultPinterBrewIndex;
+    pinter.cold_crash_in_fridge = false;
     pinter.brew_start_day = 0U;
     pinter.cold_crash_start_day = 0U;
     pinter.conditioning_start_day = 0U;

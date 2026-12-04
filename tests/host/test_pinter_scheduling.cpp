@@ -401,3 +401,80 @@ HOST_TEST(set_stage_refuses_idle_the_same_stage_and_unsettable_stages)
     EXPECT_FALSE(pinter_scheduling::set_stage(pinter, PinterState::Consumed, 110U, 0U, 1U));
     EXPECT_EQ(pinter.conditioning_start_day, 109U);
 }
+
+HOST_TEST(cold_crash_starts_outside_and_takes_no_fridge_slot)
+{
+    PinterStatus pinter = make_pinter(PinterState::Brewing, 2U);
+    pinter.cold_crash_in_fridge = true; // stale, from an earlier brew
+    EXPECT_TRUE(pinter_scheduling::advance_non_idle(pinter, 100U, kPinterFridgeCapacity));
+    EXPECT_TRUE(pinter.state == PinterState::ColdCrash);
+    EXPECT_FALSE(pinter.cold_crash_in_fridge);
+    EXPECT_TRUE(pinter_scheduling::cold_crashing_outside(pinter));
+    EXPECT_FALSE(pinter_scheduling::occupies_fridge(pinter));
+}
+
+HOST_TEST(one_cold_crash_fits_in_the_fridge_and_takes_a_slot)
+{
+    auto fleet = make_fleet(PinterState::ColdCrash, PinterState::ColdCrash,
+                            PinterState::Conditioning, PinterState::Idle);
+    EXPECT_TRUE(pinter_scheduling::place_block(fleet[0], pinter_scheduling::fridge_count(fleet),
+                                               pinter_scheduling::fridge_cold_crash_count(fleet)) ==
+                pinter_scheduling::PlaceBlock::None);
+    EXPECT_TRUE(pinter_scheduling::toggle_crash_place(
+        fleet[0], pinter_scheduling::fridge_count(fleet),
+        pinter_scheduling::fridge_cold_crash_count(fleet)));
+    EXPECT_TRUE(fleet[0].cold_crash_in_fridge);
+    EXPECT_EQ(pinter_scheduling::fridge_count(fleet), 2U);
+    EXPECT_FALSE(pinter_scheduling::cold_crashing_outside(fleet[0]));
+
+    // The second cannot follow: the fridge has room for one cold crash.
+    EXPECT_TRUE(pinter_scheduling::place_block(fleet[1], pinter_scheduling::fridge_count(fleet),
+                                               pinter_scheduling::fridge_cold_crash_count(fleet)) ==
+                pinter_scheduling::PlaceBlock::FridgeFull);
+    // Out again is always allowed.
+    EXPECT_TRUE(pinter_scheduling::toggle_crash_place(
+        fleet[0], pinter_scheduling::fridge_count(fleet),
+        pinter_scheduling::fridge_cold_crash_count(fleet)));
+    EXPECT_FALSE(fleet[0].cold_crash_in_fridge);
+    // Not cold crashing: nothing to move.
+    EXPECT_TRUE(pinter_scheduling::place_block(fleet[2], 1U, 0U) ==
+                pinter_scheduling::PlaceBlock::NotCrashing);
+}
+
+HOST_TEST(a_cold_crash_cannot_move_into_a_full_fridge)
+{
+    auto fleet = make_fleet(PinterState::ColdCrash, PinterState::Conditioning,
+                            PinterState::Ready, PinterState::Idle);
+    EXPECT_FALSE(pinter_scheduling::toggle_crash_place(
+        fleet[0], pinter_scheduling::fridge_count(fleet),
+        pinter_scheduling::fridge_cold_crash_count(fleet)));
+    EXPECT_FALSE(fleet[0].cold_crash_in_fridge);
+}
+
+HOST_TEST(a_cold_crash_in_the_fridge_conditions_where_it_is)
+{
+    auto fleet = make_fleet(PinterState::ColdCrash, PinterState::Conditioning,
+                            PinterState::Idle, PinterState::Idle);
+    fleet[0].cold_crash_in_fridge = true;
+    // The fridge is full, but one of the two slots is its own.
+    const uint8_t used = pinter_scheduling::fridge_count(fleet);
+    EXPECT_EQ(used, kPinterFridgeCapacity);
+    EXPECT_TRUE(pinter_scheduling::primary_action_enabled(fleet[0], 0U, used));
+    EXPECT_TRUE(pinter_scheduling::advance_non_idle(fleet[0], 105U, used));
+    EXPECT_TRUE(fleet[0].state == PinterState::Conditioning);
+    EXPECT_FALSE(fleet[0].cold_crash_in_fridge);
+    EXPECT_EQ(pinter_scheduling::fridge_count(fleet), kPinterFridgeCapacity);
+    // And a stage change within the fridge is not blocked by itself.
+    fleet[0].state = PinterState::ColdCrash;
+    fleet[0].cold_crash_in_fridge = true;
+    EXPECT_TRUE(pinter_scheduling::stage_block(fleet[0], PinterState::Ready, 0U, used) ==
+                pinter_scheduling::StageBlock::None);
+}
+
+HOST_TEST(set_stage_back_to_cold_crash_puts_it_outside)
+{
+    PinterStatus pinter = make_pinter(PinterState::Conditioning, 1U, true);
+    pinter.cold_crash_start_day = 100U;
+    EXPECT_TRUE(pinter_scheduling::set_stage(pinter, PinterState::ColdCrash, 110U, 0U, 1U));
+    EXPECT_FALSE(pinter.cold_crash_in_fridge);
+}

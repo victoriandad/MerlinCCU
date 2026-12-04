@@ -236,7 +236,8 @@ top=HEAP LOW
 ## Pinters (#235)
 
 The panels share one Pinter list, so a brew started or moved on any panel
-shows on all of them. HA takes no part; each panel publishes it and listens
+shows on all of them. The household's outhouse offset for cold crashing
+(#232) travels with it. HA takes no part; each panel publishes it and listens
 for it (`include/core/pinter_sync.h`).
 
 | Topic | Retained | Content |
@@ -247,16 +248,17 @@ The units filter `<base>/+/+` already brings it, so there is no extra
 subscription. Example (one Pinter brewing, three Idle):
 
 ```json
-{"v":1,"rev":7,"ts":1764790000,"unit":"merlinccu2","p":[[1,3,20425,0,0,0,8,0,5,0],[0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0]]}
+{"v":2,"rev":7,"ts":1764790000,"unit":"merlinccu2","o":-2,"p":[[1,3,20425,0,0,0,8,0,5,0,0],[0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0]]}
 ```
 
 | Field | Meaning |
 | --- | --- |
-| `v` | Schema version, `1` |
+| `v` | Schema version, `2` |
 | `rev` | Revision, rising with each change; never 0 |
 | `ts` | UTC seconds of the change, 0 if the panel's clock was not set |
 | `unit` | The panel that made it |
-| `p` | Four records, one per Pinter in panel order: state (0 Idle, 1 Brewing, 2 Cold crash, 3 Conditioning, 4 Ready, 5 Consumed), brew (catalogue index), brew start, cold-crash start, conditioning start and ready days (days since 1970, 0 if not reached), planned brewing, cold-crash and conditioning days, and 1 if the cold crash was used |
+| `o` | Outhouse offset: how much warmer the outhouse runs than the forecast, whole degrees C, -5 to 10 |
+| `p` | Four records, one per Pinter in panel order: state (0 Idle, 1 Brewing, 2 Cold crash, 3 Conditioning, 4 Ready, 5 Consumed), brew (catalogue index), brew start, cold-crash start, conditioning start and ready days (days since 1970, 0 if not reached), planned brewing, cold-crash and conditioning days, 1 if the cold crash was used, and 1 if it is cold crashing in the fridge rather than outside |
 
 Labels are not shared: they are the same fixed names on every panel.
 
@@ -273,6 +275,11 @@ Labels are not shared: they are the same fixed names on every panel.
 - **Without MQTT** each panel keeps working from its flash copy.
 - A payload that is malformed, of another version or bigger than 512 bytes is
   refused whole and logged.
+- **Version 2** (#232) added `o` and each record's last number, and replaced
+  version 1 on the same topic rather than beside it. While panels disagree on
+  the version each refuses the other's lists and keeps its own flash copy;
+  once the last is updated, the newest list is republished and all settle on
+  it, so nothing is lost. Update every panel together all the same.
 
 ## Changing the schema
 

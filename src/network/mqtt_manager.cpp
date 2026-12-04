@@ -114,6 +114,7 @@ enum class SensorId : uint8_t
     Page,
     Message,
     WebConfig,
+    OuthouseOffset,
     Count,
 };
 
@@ -210,6 +211,7 @@ constexpr SensorDescriptor kSensorDescriptors[] = {
     {nullptr, nullptr, nullptr, false, nullptr, Target::Page},
     {nullptr, nullptr, nullptr, false, nullptr, Target::Message},
     {nullptr, nullptr, nullptr, false, nullptr, Target::WebConfig},
+    {nullptr, nullptr, nullptr, false, nullptr, Target::OuthouseOffset},
 };
 
 /// @brief An entity's slug, from its descriptor or its command target.
@@ -1424,6 +1426,10 @@ void update_sensor_values(const WifiStatus& wifi_status,
     set_value(SensorId::WebConfig,
               mqtt_commands::option_name(
                   Target::WebConfig, config_manager::settings().remote_config_enabled ? 1U : 0U));
+    set_value(SensorId::OuthouseOffset,
+              mqtt_commands::option_name(
+                  Target::OuthouseOffset,
+                  mqtt_commands::outhouse_offset_option(console.outhouse_offset_celsius)));
 
     // Time is not published yet, but keeping the parameter in the updater makes
     // the future sensor expansion path obvious.
@@ -1820,7 +1826,8 @@ bool start_next_publish()
     // within seconds (#235).
     if (pinters_due(console))
     {
-        if (pinter_sync::format(console.pinter_stamp, console.pinters, g_pinters_payload,
+        if (pinter_sync::format(console.pinter_stamp, console.pinters,
+                                console.outhouse_offset_celsius, g_pinters_payload,
                                 sizeof(g_pinters_payload)))
         {
             g_pinters_in_flight = console.pinter_stamp;

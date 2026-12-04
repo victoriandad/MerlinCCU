@@ -64,10 +64,10 @@ const char* rating_text(Rating rating)
     return "-";
 }
 
-Rating rate_day(float low_celsius, float high_celsius)
+Rating rate_day(float low_celsius, float high_celsius, float offset_celsius)
 {
-    const float low = low_celsius + kOuthouseOffsetCelsius;
-    const float mean = ((low_celsius + high_celsius) / 2.0F) + kOuthouseOffsetCelsius;
+    const float low = low_celsius + offset_celsius;
+    const float mean = ((low_celsius + high_celsius) / 2.0F) + offset_celsius;
     if (low <= kFrostMaxCelsius)
     {
         return Rating::Frost;
@@ -94,19 +94,23 @@ std::optional<uint32_t> row_day(const WeatherDailyForecastEntry& row)
                                         static_cast<unsigned>(day)));
 }
 
-Outlook outlook(const HomeAssistantStatus& weather, uint32_t today, uint32_t until_day)
+Outlook outlook(const HomeAssistantStatus& weather, uint32_t today, uint32_t first_day,
+                uint32_t last_day, float offset_celsius)
 {
     Outlook result = {};
     if (today == 0U)
     {
         return result;
     }
-    until_day = std::max(until_day, today);
+    const bool running = first_day <= today;
+    first_day = std::max(first_day, today);
+    last_day = std::max(last_day, first_day);
 
-    // Frost tonight: the hourly rows if the provider gives them, else the
-    // lows of today and tomorrow.
+    // Frost tonight, for a cold crash already running: the hourly rows if
+    // the provider gives them, else the lows of today and tomorrow.
     std::optional<float> coldest;
-    const size_t hours = std::min<size_t>(weather.weather_forecast_count, kFrostLookaheadHours);
+    const size_t hours =
+        running ? std::min<size_t>(weather.weather_forecast_count, kFrostLookaheadHours) : 0U;
     for (size_t i = 0U; i < hours; ++i)
     {
         keep_lowest(coldest, celsius(weather.weather_forecast[i].deci_celsius));
@@ -126,27 +130,27 @@ Outlook outlook(const HomeAssistantStatus& weather, uint32_t today, uint32_t unt
         {
             continue;
         }
-        if (hours == 0U && *day >= today && *day <= today + 1U)
+        if (running && hours == 0U && *day >= today && *day <= today + 1U)
         {
             keep_lowest(coldest, low);
         }
-        if (*day < today || *day > until_day)
+        if (*day < first_day || *day > last_day)
         {
             continue;
         }
-        const Rating rating = rate_day(*low, *high);
+        const Rating rating = rate_day(*low, *high, offset_celsius);
         worst = std::max(worst, rating);
         ++days_rated;
         if (rating == Rating::Warm)
         {
             ++days_warm;
-            warm_sum += ((*low + *high) / 2.0F) + kOuthouseOffsetCelsius;
+            warm_sum += ((*low + *high) / 2.0F) + offset_celsius;
         }
     }
 
-    if (coldest.has_value() && *coldest + kOuthouseOffsetCelsius <= kFrostMaxCelsius)
+    if (coldest.has_value() && *coldest + offset_celsius <= kFrostMaxCelsius)
     {
-        result.frost_celsius = *coldest + kOuthouseOffsetCelsius;
+        result.frost_celsius = *coldest + offset_celsius;
         worst = Rating::Frost;
     }
     if (days_rated > 0U && days_warm * 2U > days_rated)

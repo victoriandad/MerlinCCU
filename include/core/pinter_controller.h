@@ -146,6 +146,15 @@ bool flush_pending_save(ConsoleState& console_state, uint32_t now_utc = 0U);
 /// the records changed, so the page needs redrawing.
 bool apply_shared(ConsoleState& console_state, const pinter_sync::Shared& shared);
 
+/// @brief Moves the selected Pinter's cold crash between outside and the
+/// fridge (#232), shared and saved like any Pinter change. Returns false when
+/// it is not cold crashing or the fridge cannot take it.
+bool toggle_selected_crash_place(ConsoleState& console_state);
+
+/// @brief Sets the household's outhouse offset (#232), clamped to its range;
+/// shared and saved with the Pinters. Returns false when unchanged.
+bool set_outhouse_offset(ConsoleState& console_state, int8_t celsius);
+
 /// @name Page hooks and softkey maps (page_table.h)
 /// @{
 /// @brief Select Brew opens on a catalogue page that still exists.

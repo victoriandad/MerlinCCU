@@ -178,11 +178,18 @@ panel.
 | Message | notify | text for the alert list; empty text clears it |
 | Message state | sensor | `none`, `active`, `acknowledged` (accepted on the panel) |
 | Web config | select | `disabled`, `enabled`: the panel's own web page and preview (REMOTE CONFIG) |
+| Outhouse offset | select | `-5 C` to `+10 C`: how much warmer the outhouse runs than the forecast, for cold crashing Pinters there (#232) |
 
 **Web config** is the way back when the panel's web page has been turned off
 and nobody can reach its keys: set it to `enabled`. Neither the web page nor
 its preview can turn the page off, since that leaves no way back from a
 browser; only the panel's own REMOTE CONFIG key or this entity can.
+
+**Outhouse offset** belongs to the household, not the panel: it travels with
+the shared Pinter list, so setting it on any panel's entity sets it on all
+three. A sheltered outhouse usually runs a degree or two warmer than the open
+air at night; leave it at `0 C` until you have measured it, which errs towards
+warning of frost.
 
 A message can also carry a title (up to 20 characters, shown in the alert
 list) and a severity (`message`, `warning` or `alert`) by publishing JSON

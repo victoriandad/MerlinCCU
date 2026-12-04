@@ -19,9 +19,11 @@ namespace pinter_sync
 
 /// @brief The panels' receive buffer; a full list is about 350 bytes.
 inline constexpr size_t kMaxPayloadBytes = 512U;
-inline constexpr uint32_t kSchemaVersion = 1U;
+/// Version 2 adds the outhouse offset and each record's cold-crash place
+/// (#232). A panel reads only its own version, so update every panel together.
+inline constexpr uint32_t kSchemaVersion = 2U;
 /// @brief Numbers in one record, in the order format() writes them.
-inline constexpr size_t kRecordFields = 10U;
+inline constexpr size_t kRecordFields = 11U;
 
 /// @brief One version of the list, as published.
 struct Shared
@@ -29,6 +31,8 @@ struct Shared
     PinterSyncStamp stamp;
     /// Labels are left empty; adopt_records() keeps the panel's own.
     std::array<PinterStatus, kPinterCount> pinters;
+    /// The household's outhouse offset, whole degrees C (#232).
+    int8_t outhouse_offset_celsius;
 };
 
 /// @brief True when `a` should replace `b`: a higher revision, then a later
@@ -55,7 +59,7 @@ void adopt_records(std::array<PinterStatus, kPinterCount>& to,
 /// @brief Writes the payload: compact JSON, see docs/mqtt-household-data.md.
 /// @return false if it does not fit (`out` is then empty).
 bool format(const PinterSyncStamp& stamp, const std::array<PinterStatus, kPinterCount>& pinters,
-            char* out, size_t out_size);
+            int8_t outhouse_offset_celsius, char* out, size_t out_size);
 
 /// @brief Reads a payload, or nothing if its version, shape or any value is
 /// wrong; a bad list is never half-applied.

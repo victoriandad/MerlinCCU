@@ -29,6 +29,7 @@ std::array<PinterStatus, kPinterCount> make_pinters()
     pinters[1].state = PinterState::ColdCrash;
     pinters[1].brew_index = 34U;
     pinters[1].cold_crash_start_day = 20425U;
+    pinters[1].cold_crash_in_fridge = true;
     return pinters;
 }
 
@@ -70,7 +71,7 @@ HOST_TEST(pinter_sync_round_trips_a_list)
     const PinterSyncStamp stamp = make_stamp(12U, 1764790000U, "merlinccu1");
     const auto pinters = make_pinters();
     char payload[pinter_sync::kMaxPayloadBytes + 1U] = {};
-    EXPECT_TRUE(pinter_sync::format(stamp, pinters, payload, sizeof(payload)));
+    EXPECT_TRUE(pinter_sync::format(stamp, pinters, 3, payload, sizeof(payload)));
 
     const std::optional<pinter_sync::Shared> shared = pinter_sync::parse(payload);
     EXPECT_TRUE(shared.has_value());
@@ -78,6 +79,8 @@ HOST_TEST(pinter_sync_round_trips_a_list)
     EXPECT_EQ(shared->stamp.ts, 1764790000U);
     EXPECT_TRUE(std::strcmp(shared->stamp.unit.data(), "merlinccu1") == 0);
     EXPECT_TRUE(pinter_sync::same_records(shared->pinters, pinters));
+    EXPECT_EQ(shared->outhouse_offset_celsius, 3);
+    EXPECT_TRUE(shared->pinters[1].cold_crash_in_fridge);
 }
 
 HOST_TEST(pinter_sync_format_matches_the_documented_payload)
@@ -89,18 +92,18 @@ HOST_TEST(pinter_sync_format_matches_the_documented_payload)
     pinters[0].planned_brewing_days = 8U;
     pinters[0].planned_conditioning_days = 5U;
     char payload[pinter_sync::kMaxPayloadBytes + 1U] = {};
-    EXPECT_TRUE(pinter_sync::format(make_stamp(7U, 1764790000U, "merlinccu2"), pinters, payload,
-                                    sizeof(payload)));
+    EXPECT_TRUE(pinter_sync::format(make_stamp(7U, 1764790000U, "merlinccu2"), pinters, -2,
+                                    payload, sizeof(payload)));
     EXPECT_TRUE(std::string(payload) ==
-                "{\"v\":1,\"rev\":7,\"ts\":1764790000,\"unit\":\"merlinccu2\",\"p\":["
-                "[1,3,20425,0,0,0,8,0,5,0],[0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0],"
-                "[0,0,0,0,0,0,0,0,0,0]]}");
+                "{\"v\":2,\"rev\":7,\"ts\":1764790000,\"unit\":\"merlinccu2\",\"o\":-2,"
+                "\"p\":[[1,3,20425,0,0,0,8,0,5,0,0],[0,0,0,0,0,0,0,0,0,0,0],"
+                "[0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0]]}");
 }
 
 HOST_TEST(pinter_sync_format_refuses_a_buffer_too_small)
 {
     char payload[40] = {};
-    EXPECT_FALSE(pinter_sync::format(make_stamp(1U, 0U, "a"), make_pinters(), payload,
+    EXPECT_FALSE(pinter_sync::format(make_stamp(1U, 0U, "a"), make_pinters(), 0, payload,
                                      sizeof(payload)));
     EXPECT_EQ(payload[0], '\0');
 }
@@ -108,7 +111,7 @@ HOST_TEST(pinter_sync_format_refuses_a_buffer_too_small)
 HOST_TEST(pinter_sync_parse_refuses_bad_payloads)
 {
     char good[pinter_sync::kMaxPayloadBytes + 1U] = {};
-    EXPECT_TRUE(pinter_sync::format(make_stamp(4U, 5U, "merlinccu1"), make_pinters(), good,
+    EXPECT_TRUE(pinter_sync::format(make_stamp(4U, 5U, "merlinccu1"), make_pinters(), 1, good,
                                     sizeof(good)));
     const std::string base(good);
     const auto replaced = [&](const std::string& from, const std::string& to)
@@ -119,15 +122,22 @@ HOST_TEST(pinter_sync_parse_refuses_bad_payloads)
     };
 
     EXPECT_FALSE(pinter_sync::parse("").has_value());
-    EXPECT_FALSE(pinter_sync::parse(replaced("\"v\":1", "\"v\":2")).has_value());
+    // Version 1, from a panel not yet updated, is not read.
+    EXPECT_FALSE(pinter_sync::parse(replaced("\"v\":2", "\"v\":1")).has_value());
+    // An offset missing or out of range, and a place that is not 0 or 1.
+    EXPECT_FALSE(pinter_sync::parse(replaced("\"o\":1,", "")).has_value());
+    EXPECT_FALSE(pinter_sync::parse(replaced("\"o\":1", "\"o\":11")).has_value());
+    EXPECT_FALSE(pinter_sync::parse(replaced("\"o\":1", "\"o\":-6")).has_value());
+    EXPECT_TRUE(pinter_sync::parse(replaced("\"o\":1", "\"o\":-5")).has_value());
+    EXPECT_FALSE(pinter_sync::parse(replaced(",0,1]", ",0,2]")).has_value());
     EXPECT_FALSE(pinter_sync::parse(replaced("\"rev\":4", "\"rev\":0")).has_value());
     // A state past Consumed, and a brew past the catalogue.
     EXPECT_FALSE(pinter_sync::parse(replaced("[3,22,", "[9,22,")).has_value());
     EXPECT_FALSE(pinter_sync::parse(replaced("[3,22,", "[3,35,")).has_value());
     // A record one number short, and a list one record short.
-    EXPECT_FALSE(pinter_sync::parse(replaced(",5,1]", ",5]")).has_value());
+    EXPECT_FALSE(pinter_sync::parse(replaced(",5,1,0]", ",5,1]")).has_value());
     EXPECT_FALSE(
-        pinter_sync::parse(replaced(",[0,0,0,0,0,0,0,0,0,0]]}", "]}")).has_value());
+        pinter_sync::parse(replaced(",[0,0,0,0,0,0,0,0,0,0,0]]}", "]}")).has_value());
     // A unit name that would need escaping.
     EXPECT_FALSE(pinter_sync::parse(replaced("merlinccu1", "merlin\\\"x")).has_value());
     // Truncated in transit.
@@ -197,4 +207,26 @@ HOST_TEST(pinter_sync_two_offline_changes_settle_on_one_list)
     // Each sees the other's: exactly one adopts, so both end on b.
     EXPECT_TRUE(pinter_sync::newer(b, a));
     EXPECT_FALSE(pinter_sync::newer(a, b));
+}
+
+HOST_TEST(pinter_sync_a_new_offset_alone_is_adopted)
+{
+    ConsoleState state = make_console(1U, "merlinccu2");
+    pinter_sync::Shared shared = {};
+    shared.stamp = make_stamp(2U, 100U, "merlinccu1");
+    shared.outhouse_offset_celsius = 2;
+    // Same (empty) records, new offset: adopted, so the ratings agree.
+    EXPECT_TRUE(pinter_controller::apply_shared(state, shared));
+    EXPECT_EQ(state.outhouse_offset_celsius, 2);
+}
+
+HOST_TEST(pinter_sync_setting_the_offset_takes_a_new_revision)
+{
+    ConsoleState state = make_console(4U, "merlinccu1");
+    EXPECT_TRUE(pinter_controller::set_outhouse_offset(state, 3));
+    EXPECT_FALSE(pinter_controller::set_outhouse_offset(state, 3));
+    EXPECT_TRUE(pinter_controller::set_outhouse_offset(state, 40));
+    EXPECT_EQ(state.outhouse_offset_celsius, kMaxOuthouseOffsetCelsius);
+    EXPECT_TRUE(pinter_controller::flush_pending_save(state, 100U));
+    EXPECT_EQ(state.pinter_stamp.rev, 5U);
 }

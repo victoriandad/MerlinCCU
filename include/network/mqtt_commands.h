@@ -30,6 +30,9 @@ enum class Target : uint8_t
     /// The panel's own web page (REMOTE CONFIG), so HA can turn it back on
     /// when nobody can reach the panel's keys.
     WebConfig,
+    /// The household's outhouse offset for cold crashing (#232), whole
+    /// degrees C; shared, so setting it on one panel sets it on all.
+    OuthouseOffset,
     Count,
 };
 
@@ -62,8 +65,9 @@ struct Message
 struct Command
 {
     Target target = Target::AlertLamp;
-    /// LampSetting, BrightnessLevel, DisplaySetting, MenuPage, or 0/1 for
-    /// WebConfig (disabled/enabled), by target.
+    /// LampSetting, BrightnessLevel, DisplaySetting, MenuPage, 0/1 for
+    /// WebConfig (disabled/enabled), or the option index for OuthouseOffset
+    /// (see outhouse_offset_celsius()), by target.
     uint8_t value = 0U;
     Message message = {};
 };
@@ -87,6 +91,12 @@ const char* options_json(Target target);
 /// @brief The option name for a value, e.g. "flash_slow"; nullptr if out of
 /// range.
 const char* option_name(Target target, uint8_t value);
+
+/// @brief The OuthouseOffset option for an offset, clamped to its range.
+uint8_t outhouse_offset_option(int8_t celsius);
+
+/// @brief The offset an OuthouseOffset command's value names.
+int8_t outhouse_offset_celsius(uint8_t value);
 
 /// @brief The page a Page command's value names.
 MenuPage page_for(uint8_t value);

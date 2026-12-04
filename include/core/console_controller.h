@@ -22,7 +22,7 @@ bool apply_runtime_config(const RuntimeConfig& settings);
 /// @details Meant to be called once during startup, before the first frame is
 /// drawn, so unlike apply_runtime_config() there is no redraw signalling here.
 void apply_persisted_pinters(const std::array<PinterStatus, kPinterCount>& pinters,
-                             const PinterSyncStamp& stamp);
+                             const PinterSyncStamp& stamp, int8_t outhouse_offset_celsius = 0);
 
 /// @brief Adopts the household's Pinter list from another panel when it is
 /// newer (#235), and redraws if it changed anything.

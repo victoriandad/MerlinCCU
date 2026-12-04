@@ -55,13 +55,13 @@ PinterFlashCandidate read_candidate(uint32_t offset)
 
 /// @brief Writes one complete slot to flash.
 bool write_slot(uint32_t offset, const std::array<PinterStatus, kPinterCount>& pinters,
-                const PinterSyncStamp& stamp, uint32_t sequence)
+                const PinterSyncStamp& stamp, int8_t outhouse_offset_celsius, uint32_t sequence)
 {
     uint8_t* const flash_buffer = config_manager::sector_buffer();
     std::memset(flash_buffer, 0xFF, FLASH_SECTOR_SIZE);
 
     PinterFlashSlot slot = {};
-    pinter_persistence::fill_slot(slot, pinters, stamp, sequence);
+    pinter_persistence::fill_slot(slot, pinters, stamp, outhouse_offset_celsius, sequence);
     std::memcpy(flash_buffer, &slot, sizeof(slot));
 
     std::printf("Pinter save: writing sequence %lu to flash offset 0x%08lX\n",
@@ -87,9 +87,10 @@ uint32_t next_save_slot_offset()
 
 } // namespace
 
-bool load(std::array<PinterStatus, kPinterCount>* out_pinters, PinterSyncStamp* out_stamp)
+bool load(std::array<PinterStatus, kPinterCount>* out_pinters, PinterSyncStamp* out_stamp,
+          int8_t* out_outhouse_offset_celsius)
 {
-    if (out_pinters == nullptr || out_stamp == nullptr)
+    if (out_pinters == nullptr || out_stamp == nullptr || out_outhouse_offset_celsius == nullptr)
     {
         return false;
     }
@@ -107,6 +108,7 @@ bool load(std::array<PinterStatus, kPinterCount>* out_pinters, PinterSyncStamp* 
 
     *out_pinters = chosen->pinters;
     *out_stamp = chosen->stamp;
+    *out_outhouse_offset_celsius = chosen->outhouse_offset_celsius;
     g_sequence = chosen->sequence;
     std::printf("Pinter state loaded from flash sequence %lu, shared rev %lu\n",
                 static_cast<unsigned long>(chosen->sequence),
@@ -114,10 +116,12 @@ bool load(std::array<PinterStatus, kPinterCount>* out_pinters, PinterSyncStamp* 
     return true;
 }
 
-bool save(const std::array<PinterStatus, kPinterCount>& pinters, const PinterSyncStamp& stamp)
+bool save(const std::array<PinterStatus, kPinterCount>& pinters, const PinterSyncStamp& stamp,
+          int8_t outhouse_offset_celsius)
 {
     const uint32_t next_sequence = g_sequence + 1U;
-    if (!write_slot(next_save_slot_offset(), pinters, stamp, next_sequence))
+    if (!write_slot(next_save_slot_offset(), pinters, stamp, outhouse_offset_celsius,
+                    next_sequence))
     {
         std::printf("Pinter save failed\n");
         return false;

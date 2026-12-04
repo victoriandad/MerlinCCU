@@ -195,3 +195,33 @@ HOST_TEST(mqtt_web_config_turns_the_panels_web_page_on_and_off)
         (void)console_controller::apply_mqtt_command(*off);
     }
 }
+
+HOST_TEST(mqtt_outhouse_offset_sets_the_households_offset)
+{
+    EXPECT_TRUE(mqtt_commands::target_for_topic("merlinccu/28cdc11a896c/outhouse_offset/set",
+                                                kPrefix) == Target::OuthouseOffset);
+    EXPECT_FALSE(mqtt_commands::parse(Target::OuthouseOffset, "+11 C").has_value());
+    EXPECT_FALSE(mqtt_commands::parse(Target::OuthouseOffset, "2").has_value());
+    console_controller::init();
+
+    auto warmer = mqtt_commands::parse(Target::OuthouseOffset, "+2 C");
+    EXPECT_TRUE(warmer.has_value());
+    (void)console_controller::apply_mqtt_command(*warmer);
+    EXPECT_EQ(console_controller::state().outhouse_offset_celsius, 2);
+    auto colder = mqtt_commands::parse(Target::OuthouseOffset, "-5 C");
+    (void)console_controller::apply_mqtt_command(*colder);
+    EXPECT_EQ(console_controller::state().outhouse_offset_celsius, -5);
+
+    // Every option round-trips, and the JSON lists the same names.
+    const std::string options = mqtt_commands::options_json(Target::OuthouseOffset);
+    for (int celsius = kMinOuthouseOffsetCelsius; celsius <= kMaxOuthouseOffsetCelsius; ++celsius)
+    {
+        const uint8_t value = mqtt_commands::outhouse_offset_option(static_cast<int8_t>(celsius));
+        EXPECT_EQ(mqtt_commands::outhouse_offset_celsius(value), celsius);
+        const char* name = mqtt_commands::option_name(Target::OuthouseOffset, value);
+        EXPECT_TRUE(options.find(std::string("\"") + name + "\"") != std::string::npos);
+    }
+
+    auto zero = mqtt_commands::parse(Target::OuthouseOffset, "0 C");
+    (void)console_controller::apply_mqtt_command(*zero);
+}

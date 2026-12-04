@@ -154,9 +154,14 @@ full 35-item catalogue, right when you actually have a pack in hand.
 - A vessel cold crashing shows how the forecast suits the outhouse in place of
   its ready date, for example `[Crash 1d, Frost]`: `Good` (days averaging
   0-4 C), `Fair` (up to 8 C), `Warm` (above), or `Frost` (a low of -1 C or
-  below, or frost in the next 24 hours). With no forecast it shows the ready
-  date as before. Frost raises `PINTER FROST` (fast flash) and a mostly warm
-  cold crash `PINTER WARM` (#232).
+  below, or frost in the next 24 hours), after HA's outhouse offset is added.
+  With no forecast it shows the ready date as before. Frost raises
+  `PINTER FROST` (fast flash) and a mostly warm cold crash `PINTER WARM`
+  (#232).
+- A vessel cold crashing in the fridge shows `[Crash 2d, Fridge]` and never
+  raises those alerts.
+- A vessel brewing with a cold crash planned shows the forecast for that cold
+  crash once the forecast reaches it, for example `[Brew 2d, Crash Fair]`.
 - `R1` is context-sensitive:
   - Selected Pinter `Idle`: labelled `START`, opens the recipe catalogue
     (`SELECT BREW` page). Shows `START\n[NO DOCK]` and is disabled when the
@@ -166,8 +171,10 @@ full 35-item catalogue, right when you actually have a pack in hand.
 - Pinter centre data is intentionally blank. When `R1` is disabled by a full
   dock or fridge, a block-reason line appears in the footer, below the row 5
   softkeys, and never overlaps a vessel label.
-- Moving to the fridge is blocked once two Pinters are conditioning or ready;
-  cold crash is exempt from the fridge-capacity check.
+- Moving to the fridge is blocked once two Pinters are in it: conditioning,
+  ready, or cold crashing in it. A cold crash starts outside, so `COLD CRASH`
+  is never blocked; one cold crashing in the fridge shows `R1=CONDITION` and
+  keeps its slot.
 - `R3=STAGE [Conditioning]` names the selected vessel's stage in full and opens
   the `STAGE` page (#236):
   - `L1-L4` are `BREWING`, `COLD CRASH`, `CONDITIONING`, `READY`, the current
@@ -177,6 +184,11 @@ full 35-item catalogue, right when you actually have a pack in hand.
   - With the fridge full, `CONDITIONING` and `READY` show `[Fridge full]` and
     do nothing for a vessel not already in the fridge; with every dock taken,
     `BREWING` shows `[Docks full]`.
+  - While the vessel cold crashes, `R1=CRASH IN [Outside]` moves it into the
+    fridge and `[Fridge]` back out (#232). The fridge has room for one cold
+    crash, and it takes one of the two slots: with no room, `R1` shows
+    `CRASH IN [Fridge full]` and does nothing. Choosing `COLD CRASH` from
+    another stage puts it outside.
   - The footer names the vessel. `R5=HOME`; `BACK STEP` returns to Pinter.
   - Every panel follows the change within seconds (#235).
 - `R4=RESET` on the `STAGE` page asks for confirmation: the body names the

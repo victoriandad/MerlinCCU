@@ -22,15 +22,26 @@ uint8_t brew_dock_count(const std::array<PinterStatus, kPinterCount>& pinters);
 /// @brief Returns whether a state occupies one of the shared fridge slots.
 bool uses_fridge(PinterState state);
 
-/// @brief Counts vessels currently occupying fridge space (Conditioning/Ready).
+/// @brief Returns whether a vessel takes a fridge slot: Conditioning,
+/// Ready, or cold crashing in the fridge (#232).
+bool occupies_fridge(const PinterStatus& pinter);
+
+/// @brief Counts vessels currently occupying fridge space.
 uint8_t fridge_count(const std::array<PinterStatus, kPinterCount>& pinters);
+
+/// @brief Counts vessels cold crashing in the fridge (#232).
+uint8_t fridge_cold_crash_count(const std::array<PinterStatus, kPinterCount>& pinters);
+
+/// @brief Whether a vessel is cold crashing outside the fridge, so the
+/// forecast matters to it (#232).
+bool cold_crashing_outside(const PinterStatus& pinter);
 
 /// @brief Returns whether this vessel still has a planned cold-crash step pending.
 bool has_pending_cold_crash(const PinterStatus& pinter);
 
 /// @brief Returns true when a vessel can start brewing now.
-/// @details Cold-crash does not occupy either the dock or the fridge in this
-/// model -- a vessel frees its dock slot the moment it leaves Brewing.
+/// @details A vessel frees its dock slot the moment it leaves Brewing. Cold
+/// crash starts outside the fridge; one may be moved into it (#232).
 bool can_start(uint8_t dock_count);
 
 /// @brief Returns true when a vessel can move into fridge space now.
@@ -119,5 +130,26 @@ StageBlock stage_block(const PinterStatus& pinter, PinterState target, uint8_t d
 /// stage_block() is not None.
 bool set_stage(PinterStatus& pinter, PinterState target, uint32_t today_epoch_day,
                uint8_t dock_count, uint8_t fridge_count);
+
+/// @brief Why a cold crash cannot move between outside and the fridge (#232).
+enum class PlaceBlock : uint8_t
+{
+    None = 0,
+    /// The vessel is not cold crashing.
+    NotCrashing,
+    /// Outside, and the fridge has no slot, or already holds the one cold
+    /// crash it has room for (kPinterFridgeColdCrashCapacity).
+    FridgeFull,
+};
+
+/// @brief Whether toggle_crash_place() would move `pinter`.
+/// @details The counts include `pinter` itself.
+PlaceBlock place_block(const PinterStatus& pinter, uint8_t fridge_count,
+                       uint8_t fridge_cold_crash_count);
+
+/// @brief Moves a cold crash from outside into the fridge, or back out.
+/// Returns false, changing nothing, when place_block() is not None.
+bool toggle_crash_place(PinterStatus& pinter, uint8_t fridge_count,
+                        uint8_t fridge_cold_crash_count);
 
 } // namespace pinter_scheduling

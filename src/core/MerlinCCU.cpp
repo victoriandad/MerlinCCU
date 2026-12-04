@@ -364,9 +364,11 @@ int main()
 
     std::array<PinterStatus, kPinterCount> persisted_pinters = {};
     PinterSyncStamp persisted_stamp = {};
-    if (pinter_store::load(&persisted_pinters, &persisted_stamp))
+    int8_t persisted_outhouse_offset = 0;
+    if (pinter_store::load(&persisted_pinters, &persisted_stamp, &persisted_outhouse_offset))
     {
-        console_controller::apply_persisted_pinters(persisted_pinters, persisted_stamp);
+        console_controller::apply_persisted_pinters(persisted_pinters, persisted_stamp,
+                                                    persisted_outhouse_offset);
     }
     // Past alerts survive a restart (#203), so the history shows what led up
     // to one.

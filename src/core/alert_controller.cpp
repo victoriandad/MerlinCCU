@@ -377,13 +377,15 @@ void sync_cold_crash_weather(ConsoleState& console_state, bool weather_current, 
     size_t names_length = 0U;
     for (const PinterStatus& pinter : console_state.pinters)
     {
-        if (pinter.state != PinterState::ColdCrash || !weather_current || today == 0U)
+        // One cold crashing in the fridge is safe from the weather.
+        if (!pinter_scheduling::cold_crashing_outside(pinter) || !weather_current || today == 0U)
         {
             continue;
         }
         const cold_crash_weather::Outlook outlook = cold_crash_weather::outlook(
-            console_state.home_assistant_status, today,
-            pinter_scheduling::current_stage_target_day(pinter));
+            console_state.home_assistant_status, today, today,
+            pinter_scheduling::current_stage_target_day(pinter),
+            static_cast<float>(console_state.outhouse_offset_celsius));
         if (outlook.frost_celsius.has_value())
         {
             frost = true;

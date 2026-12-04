@@ -754,6 +754,34 @@ HOST_TEST(pinter_stage_page_shows_why_the_fridge_cannot_take_a_vessel)
     EXPECT_TRUE(golden_test::check_golden("pinter_stage_page_fridge_full", fb.data()));
 }
 
+HOST_TEST(pinter_stage_page_moves_a_cold_crash_into_the_fridge)
+{
+    // A cold crash starts outside; CRASH IN (R1) moves it into the fridge,
+    // which has room for one (#232).
+    PinterStatus crashing = make_vessel(1, PinterState::ColdCrash);
+    crashing.cold_crash_start_day = kPinterTestDay;
+    crashing.planned_cold_crash_days = 2U;
+    crashing.cold_crash_used = true;
+    (void)open_pinter_page({crashing, make_vessel(2, PinterState::Conditioning),
+                            make_vessel(3, PinterState::Idle), make_vessel(4, PinterState::Idle)},
+                           ButtonId::LeftTop);
+    (void)console_controller::handle_button_event(
+        {ButtonId::RightMiddle, ButtonEventType::Pressed}); // R3: STAGE
+    const SoftKeyAction& outside =
+        console_controller::state().softkeys[static_cast<size_t>(SoftKeyId::Right1)];
+    EXPECT_TRUE(std::string(outside.label).find("[Outside]") != std::string::npos);
+
+    (void)console_controller::handle_button_event(
+        {ButtonId::RightTop, ButtonEventType::Pressed}); // R1: CRASH IN
+    const ConsoleState& state = console_controller::state();
+    EXPECT_TRUE(state.pinters[0].cold_crash_in_fridge);
+    const SoftKeyAction& fridge = state.softkeys[static_cast<size_t>(SoftKeyId::Right1)];
+    EXPECT_TRUE(std::string(fridge.label).find("[Fridge]") != std::string::npos);
+    EXPECT_FALSE(body_touches_softkeys(state, 60000U));
+    const auto fb = render_page(state);
+    EXPECT_TRUE(golden_test::check_golden("pinter_stage_page_crash_in_fridge", fb.data()));
+}
+
 HOST_TEST(brew_timing_page_with_a_planned_cold_crash)
 {
     (void)open_pinter_page(

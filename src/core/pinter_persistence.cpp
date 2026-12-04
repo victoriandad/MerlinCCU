@@ -16,6 +16,10 @@ uint32_t payload_bytes(uint16_t version)
     {
         return sizeof(PinterFlashPayload);
     }
+    if (version == kPinterFlashVersionWithoutOffset)
+    {
+        return offsetof(PinterFlashPayload, outhouse_offset_celsius);
+    }
     if (version == kPinterFlashVersionWithoutStamp)
     {
         return sizeof(PinterFlashPayload::pinters);
@@ -44,16 +48,29 @@ PinterFlashCandidate candidate_from_slot(const PinterFlashSlot& slot)
 {
     if (!validate_slot(slot))
     {
-        return {false, 0U, {}, {}};
+        return {false, 0U, {}, {}, 0};
     }
-    const PinterSyncStamp stamp = slot.version == kPinterFlashVersion
-                                      ? slot.payload.stamp
-                                      : pinter_sync::migrated_stamp(slot.payload.pinters);
-    return {true, slot.sequence, slot.payload.pinters, stamp};
+    PinterFlashCandidate candidate = {true, slot.sequence, slot.payload.pinters,
+                                      slot.payload.stamp, slot.payload.outhouse_offset_celsius};
+    if (slot.version == kPinterFlashVersionWithoutStamp)
+    {
+        candidate.stamp = pinter_sync::migrated_stamp(slot.payload.pinters);
+    }
+    if (slot.version != kPinterFlashVersion)
+    {
+        // Older slots had padding where cold_crash_in_fridge now sits, and
+        // no offset.
+        candidate.outhouse_offset_celsius = 0;
+        for (PinterStatus& pinter : candidate.pinters)
+        {
+            pinter.cold_crash_in_fridge = false;
+        }
+    }
+    return candidate;
 }
 
 void fill_slot(PinterFlashSlot& slot, const std::array<PinterStatus, kPinterCount>& pinters,
-               const PinterSyncStamp& stamp, uint32_t sequence)
+               const PinterSyncStamp& stamp, int8_t outhouse_offset_celsius, uint32_t sequence)
 {
     slot = {};
     slot.magic = kPinterFlashMagic;
@@ -62,6 +79,7 @@ void fill_slot(PinterFlashSlot& slot, const std::array<PinterStatus, kPinterCoun
     slot.payload_size = sizeof(PinterFlashPayload);
     slot.payload.pinters = pinters;
     slot.payload.stamp = stamp;
+    slot.payload.outhouse_offset_celsius = outhouse_offset_celsius;
     slot.crc32 = payload_crc(slot.payload, sizeof(PinterFlashPayload));
 }
 
