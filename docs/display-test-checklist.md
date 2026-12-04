@@ -315,6 +315,12 @@ step 7).
   synthetic entries.
 - ALRT lamp stops flashing when `ALERT` is pressed and re-flashes only when a
   newer alert arrives.
+- ALRT lamp pattern follows the most severe unseen alert (#233): steady for a
+  Message, slow flash for a Warning, fast flash for an Alert. Check with HA's
+  Message entity at each severity (on `/preview` until the lamp is wired).
+- An Alert also fast-flashes the key backlight, back to its level once
+  `ALERT` is pressed; not when the backlight is Off or HA's ALRT lamp is not
+  `auto`. Hardware check once the backlight is driven (#229, #80).
 - Alert list ordering is newest-first and oldest-last.
 - Alert list labels show summary on line 1 and occurrence time as `[HH:MM]` on
   line 2.

@@ -225,3 +225,93 @@ HOST_TEST(mqtt_outhouse_offset_sets_the_households_offset)
     auto zero = mqtt_commands::parse(Target::OuthouseOffset, "0 C");
     (void)console_controller::apply_mqtt_command(*zero);
 }
+
+namespace
+{
+
+LampMode lamp(LampId id)
+{
+    return console_controller::state().lamps[static_cast<size_t>(id)];
+}
+
+/// @brief Starts from a lit key backlight and no alerts; earlier tests may
+/// have left either changed.
+void reset_lamps()
+{
+    console_controller::init();
+    alert_controller::reset();
+    auto lit = mqtt_commands::parse(Target::KeyBacklight, "medium");
+    (void)console_controller::apply_mqtt_command(*lit);
+    auto automatic = mqtt_commands::parse(Target::AlertLamp, "auto");
+    (void)console_controller::apply_mqtt_command(*automatic);
+}
+
+/// @brief Raises (or, with empty text, clears) HA's message at a severity.
+void send_message(const char* json)
+{
+    auto message = mqtt_commands::parse(Target::Message, json);
+    EXPECT_TRUE(message.has_value());
+    (void)console_controller::apply_mqtt_command(*message);
+}
+
+} // namespace
+
+HOST_TEST(alert_lamp_pattern_follows_the_severity)
+{
+    // Steady for a Message, slow for a Warning, fast for an Alert (#233).
+    console_controller::init();
+    alert_controller::reset();
+    send_message(R"({"message":"x","severity":"message"})");
+    EXPECT_TRUE(lamp(LampId::AlertLamp) == LampMode::On);
+    send_message(R"({"message":"x","severity":"warning"})");
+    EXPECT_TRUE(lamp(LampId::AlertLamp) == LampMode::FlashSlow);
+    send_message(R"({"message":"x","severity":"alert"})");
+    EXPECT_TRUE(lamp(LampId::AlertLamp) == LampMode::FlashFast);
+    send_message("");
+    EXPECT_TRUE(lamp(LampId::AlertLamp) == LampMode::Off);
+    alert_controller::reset();
+}
+
+HOST_TEST(an_alert_flashes_the_key_backlight_until_seen)
+{
+    reset_lamps();
+    EXPECT_TRUE(lamp(LampId::KeyBacklight) == LampMode::On);
+    send_message(R"({"message":"x","severity":"warning"})");
+    EXPECT_TRUE(lamp(LampId::KeyBacklight) == LampMode::On);
+    send_message(R"({"message":"x","severity":"alert"})");
+    EXPECT_TRUE(lamp(LampId::KeyBacklight) == LampMode::FlashFast);
+
+    // Opening the alert list quiets it, as it does the ALRT lamp.
+    (void)console_controller::handle_button_event({ButtonId::Alert, ButtonEventType::Pressed});
+    EXPECT_TRUE(lamp(LampId::KeyBacklight) == LampMode::On);
+    EXPECT_TRUE(lamp(LampId::AlertLamp) == LampMode::Off);
+    send_message("");
+    alert_controller::reset();
+}
+
+HOST_TEST(key_backlight_stays_still_when_off_or_held_by_home_assistant)
+{
+    reset_lamps();
+    send_message(R"({"message":"x","severity":"alert"})");
+    EXPECT_TRUE(lamp(LampId::KeyBacklight) == LampMode::FlashFast);
+
+    // HA holding the ALRT lamp (a quiet night) keeps the keys still.
+    auto quiet = mqtt_commands::parse(Target::AlertLamp, "off");
+    (void)console_controller::apply_mqtt_command(*quiet);
+    EXPECT_TRUE(lamp(LampId::KeyBacklight) == LampMode::On);
+    auto automatic = mqtt_commands::parse(Target::AlertLamp, "auto");
+    (void)console_controller::apply_mqtt_command(*automatic);
+    EXPECT_TRUE(lamp(LampId::KeyBacklight) == LampMode::FlashFast);
+
+    // A backlight set Off stays dark.
+    auto dark = mqtt_commands::parse(Target::KeyBacklight, "off");
+    (void)console_controller::apply_mqtt_command(*dark);
+    EXPECT_TRUE(lamp(LampId::KeyBacklight) == LampMode::Off);
+    EXPECT_TRUE(lamp(LampId::AlertLamp) == LampMode::FlashFast);
+
+    auto bright = mqtt_commands::parse(Target::KeyBacklight, "high");
+    (void)console_controller::apply_mqtt_command(*bright);
+    send_message("");
+    alert_controller::reset();
+    console_controller::init();
+}

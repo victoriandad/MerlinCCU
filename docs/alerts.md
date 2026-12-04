@@ -65,9 +65,24 @@ before a restart (#203). `alert_history` holds them and
 
 ## Severity Guide
 
-- `Message`: useful operator notice or degraded optional service.
-- `Warning`: fault or environmental condition that may need attention soon.
-- `Alert`: immediate operator attention or a blocking/security-sensitive fault.
+The ALRT lamp says how urgent the newest unseen alert is before anyone reads
+the list (#233). Pick the lowest severity that fits.
+
+| Severity | Meaning | ALRT lamp | Key backlight |
+| --- | --- | --- | --- |
+| `Alert` | Something will be damaged or lost, or the unit cannot work, unless someone acts soon. | Fast flash | Fast flash |
+| `Warning` | A fault or condition that needs attention, but not right now. | Slow flash | As set |
+| `Message` | For information: a degraded optional service or a passing condition. | Steady on | As set |
+
+- The lamp follows the most severe alert not yet seen; pressing `ALERT`
+  quiets it (and the key flash) until a newer alert arrives.
+- The key backlight flashes only while its level is not Off and HA's ALRT
+  lamp setting is `auto`, so a dark or quiet panel stays so. Nothing drives
+  the key backlight yet (#229, #80); the firmware sets the mode the driver
+  will follow.
+- HA's ALRT lamp setting, when not `auto`, replaces the lamp pattern.
+- Alerts and warnings also go to a phone (see Alerts In Home Assistant);
+  messages do not.
 
 ## Wording Rules
 
@@ -111,7 +126,7 @@ last `kConnectionGraceSamples` (30 s), and a keypad fault `kKeypadFaultSamples`
 | `TimeNotSynced` | Warning | `!time_status.synced` while Wi-Fi connected, debounced | `TIME` | Static text | 30 s debounce |
 | `HomeAssistantOffline` | Message | HA enabled, not Connected/Unauthorized, debounced | `HOME ASSISTANT` | Static text | 30 s debounce |
 | `HomeAssistantUnauthorized` | Alert | `home_assistant_status.state == Unauthorized` | `AUTH FAILED` | Static text | Fires immediately, no debounce |
-| `HomeAssistantEntityMissing` | Warning | tracked entity state empty/`unknown`/`unavailable` while HA connected | `HA ENTITY` | Static text | Requires a configured tracked entity id |
+| `HomeAssistantEntityMissing` | Message (set-up, not a fault) | tracked entity state empty/`unknown`/`unavailable` while HA connected | `HA ENTITY` | Static text | Requires a configured tracked entity id |
 | `WeatherUnavailable` | Message | no weather while its source is reachable, debounced: for Home Assistant, the MQTT link is up but no weather has arrived (#153); for Open-Meteo, the internet is reachable but fetches fail | `WEATHER` | Static text | 30 s debounce. A lost MQTT link is not a weather alert. |
 | `WeatherProviderWarning` | Provider-supplied (falls back to Warning) | `weather_alert_status.provider_warning_active` | Provider-supplied (falls back to `WX WARNING`) | Dynamic, provider-supplied summary/detail | Raised by severe conditions in the forecast (thunder, hail) in the hourly rows or the next 7 days (`kWeatherWarningForecastDays`; the Daily page shows up to 10); official warnings are `OfficialWeatherWarning` |
 | `OfficialWeatherWarning` | Yellow: Message, Amber: Warning, Red: Alert | `weather_warnings.level`: a Met Office weather warning or Environment Agency flood warning in force, from HA over MQTT (#202) | The highest warning, e.g. `AMBER WIND`, `YELLOW FOG`, `RED FLOOD` | Every warning in force, one per line, highest first, with when it ends or starts | Any weather source; needs MQTT and HA's `warnings:` block. Flood alert/warning/severe warning map to Yellow/Amber/Red. If HA has not refreshed them for 2 hours (`kWarningsStaleAfterMs`) the detail starts `Not updated for over 2 hours.` rather than dropping them |
@@ -121,7 +136,7 @@ last `kConnectionGraceSamples` (30 s), and a keypad fault `kKeypadFaultSamples`
 | `KeypadLineFault` | Warning | `MULTI` pressed-key or `active_count > 3`, debounced | `KEYPAD` | Static text | 5 s debounce |
 | `EnvironmentSensorFault` | Warning | sensor enabled and `Fault`/`BoardMissing`/`Partial` health, or a BME/SGP40 read error, or a motion sensor that will not start or stops answering while tap to wake is on (#223) | `ENV SENSOR` | Static text | Fires immediately, no debounce. Latches when accepted (below): quiet across restarts until the board reads `BoardDetected` |
 | `LocalPressureStormWarning` | Warning | absolute low pressure or a rapid fall across recent 5-minute averages; the absolute threshold assumes sea-level pressure, so set the unit's height (`docs/environment-sensor-calibration.md`) | `STORM WARN` | Dynamic detail (current pressure / fall amount) | See `kStormLowPressurePa`/`kStormRapidPressureFallPa` |
-| `DisplayPipelineLag` | Warning | `display_timing_status.frame_rate_hz` below 75% of `nominal_frame_rate_hz`, debounced per one-second timing sample | `DISPLAY LAG` | Dynamic detail (measured and expected Hz) | 5-sample debounce counted on `sample_sequence`, not `sync()` calls; see `kDisplayFrameRateFloorPercent`. Bench: 297 Hz measured and nominal on a Pico 2 W at 150 MHz, clkdiv 2.51 |
+| `DisplayPipelineLag` | Message (display speed only) | `display_timing_status.frame_rate_hz` below 75% of `nominal_frame_rate_hz`, debounced per one-second timing sample | `DISPLAY LAG` | Dynamic detail (measured and expected Hz) | 5-sample debounce counted on `sample_sequence`, not `sync()` calls; see `kDisplayFrameRateFloorPercent`. Bench: 297 Hz measured and nominal on a Pico 2 W at 150 MHz, clkdiv 2.51 |
 | `StackLow` | Warning | `stack_status.free_bytes` (worst case since boot) below `kStackLowFreeBytes` (1 KB), or `stack_status.overflow_reset` (the previous reset was the stack-limit fault) | `STACK LOW` | Dynamic detail (free bytes, or that the CCU restarted after an overflow) | No debounce: the figure only falls across a boot. Overflow flag comes from `stack_guard` via a watchdog scratch register. Bench: about 2.8 KB of the 8 KB stack used (#164) |
 | `HeapLow` | Warning | the heap's size (RAM left after the static image) minus `heap_status.peak_arena_bytes` (the largest arena since boot) below `kHeapLowFreeBytes` (8 KB) (#206) | `HEAP LOW` | Dynamic detail (bytes left at the peak, of the heap's size) | A fixed floor, since a new connection needs a fixed amount. The arena holds a peak between the one-second samples, so a brief one counts; it holds for the boot, and accepting it lasts the boot. Bench: about 9.6 KB of arena with HA, MQTT and the web server connected (Plus 2 W); a Pico 2 W's heap is about 27 KB |
 | `ShareDataUnavailable` | Message | share data configured, invalid, and a real error/HTTP failure | `SHARES` | Static text | -- |
