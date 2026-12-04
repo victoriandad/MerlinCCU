@@ -1,0 +1,7 @@
+(version 1)
+
+# Through-hole ground pins join the pour on both layers, so one thermal spoke
+# per layer is enough where tracks crowd the others out.
+(rule "Through-hole ground spokes"
+	(condition "A.Type == 'Pad' && A.Pad_Type == 'Through-hole' && A.NetName == '/GND'")
+	(constraint min_resolved_spokes 1))

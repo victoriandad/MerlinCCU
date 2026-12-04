@@ -7,24 +7,28 @@
 #include "pico/stdlib.h"
 
 #if __has_include("keypad_matrix_config.h")
+// A local override, for a bench harness wired differently from the carrier.
 #include "keypad_matrix_config.h"
 #else
-inline constexpr int kKeypadPanelPin5Gpio = -1;
-inline constexpr int kKeypadPanelPin6Gpio = -1;
-inline constexpr int kKeypadPanelPin7Gpio = -1;
-inline constexpr int kKeypadPanelPin8Gpio = -1;
-inline constexpr int kKeypadPanelPin9Gpio = -1;
-inline constexpr int kKeypadPanelPin10Gpio = -1;
-inline constexpr int kKeypadPanelPin11Gpio = -1;
-inline constexpr int kKeypadPanelPin14Gpio = -1;
-inline constexpr int kKeypadPanelPin15Gpio = -1;
-inline constexpr int kKeypadPanelPin16Gpio = -1;
-inline constexpr int kKeypadPanelPin17Gpio = -1;
-inline constexpr int kKeypadPanelPin18Gpio = -1;
-inline constexpr int kKeypadPanelPin19Gpio = -1;
-inline constexpr int kKeypadPanelPin20Gpio = -1;
-inline constexpr int kKeypadPanelPin21Gpio = -1;
-inline constexpr int kKeypadPanelPin22Gpio = -1;
+// The carrier board's wiring (hardware/carrier/design.py KEYPAD_PIN_GPIO;
+// docs/schematic-pinout.md). The order lets the keypad tracks fan out to
+// the Pico's pins without crossing; it is not the bench harness's order.
+inline constexpr int kKeypadPanelPin5Gpio = 15;
+inline constexpr int kKeypadPanelPin6Gpio = 14;
+inline constexpr int kKeypadPanelPin7Gpio = 13;
+inline constexpr int kKeypadPanelPin8Gpio = 12;
+inline constexpr int kKeypadPanelPin9Gpio = 11;
+inline constexpr int kKeypadPanelPin10Gpio = 10;
+inline constexpr int kKeypadPanelPin11Gpio = 9;
+inline constexpr int kKeypadPanelPin14Gpio = -1;  // unidentified (#229), not wired
+inline constexpr int kKeypadPanelPin15Gpio = 8;
+inline constexpr int kKeypadPanelPin16Gpio = 7;
+inline constexpr int kKeypadPanelPin17Gpio = 6;
+inline constexpr int kKeypadPanelPin18Gpio = 22;
+inline constexpr int kKeypadPanelPin19Gpio = 19;
+inline constexpr int kKeypadPanelPin20Gpio = 18;
+inline constexpr int kKeypadPanelPin21Gpio = 17;
+inline constexpr int kKeypadPanelPin22Gpio = 16;
 #endif
 
 namespace input

@@ -62,8 +62,8 @@ Still incomplete or provisional:
 The firmware currently exposes these operator/developer surfaces:
 
 - Physical display output through the EL320 scanout path.
-- Physical/provisional keypad input via `src/core/input.cpp` and
-  `config/keypad_matrix_config.h`.
+- Physical keypad input via `src/core/input.cpp`, wired as on the carrier board
+  unless a local `config/keypad_matrix_config.h` overrides it.
 - Local web configuration at `/config` or `/` when remote configuration is enabled.
 - Local browser preview at `/preview`.
 - Framebuffer snapshot endpoints at `/api/framebuffer`, `/api/framebuffer.pbm` and
@@ -310,7 +310,8 @@ Current firmware support:
 
 - Logical button IDs exist for all confirmed front-panel matrix keys, including the `A..Z` block, punctuation, `LTRS`, `ALERT`, `TEST`, `BRT`, and `DIM`.
 - Matrix closure definitions exist for all confirmed front-panel keys.
-- `config/keypad_matrix_config.h` maps observed panel pins to Pico GPIOs locally.
+- Panel pins map to the carrier board's GPIOs by default; a local
+  `config/keypad_matrix_config.h` overrides that for a bench harness.
 - The diagnostics page shows active panel pins, active masks, probe drive pins, hit masks, and decoded key legends.
 - Alerts can detect suspicious keypad states such as `MULTI` or too many active lines.
 
@@ -379,7 +380,7 @@ Current practical pin budget:
 | Group | Pins | Current use / policy |
 | --- | --- | --- |
 | Display scanout | `GPIO2`, `GPIO3`, `GPIO4`, `GPIO5` | Reserved for `VID`, `VCLK`, `HS`, `VS` |
-| Keypad matrix bench set | Local `config/keypad_matrix_config.h` mapping | Used for current matrix monitoring/decoding wiring |
+| Keypad matrix | `GPIO6`-`GPIO19`, `GPIO22` (carrier order; `docs/schematic-pinout.md`) | A local `config/keypad_matrix_config.h` overrides it for a bench harness |
 | Optional environment I2C | Local `config/environment_sensor_config.h` mapping | Disabled by default; confirm it does not clash with keypad GPIOs before enabling |
 | Spare digital GPIO | Depends on local keypad mapping | Candidate for LED control or spare logic inputs |
 | ADC-capable GPIO | `GPIO26`, `GPIO27`, `GPIO28` | Prefer for photoresistor or other analogue sensing |
