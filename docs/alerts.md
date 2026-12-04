@@ -135,6 +135,18 @@ last `kConnectionGraceSamples` (30 s), and a keypad fault `kKeypadFaultSamples`
 | `AirQualityPoor` | Message | the room's VOC Index (Sensirion's algorithm, 100 = the room's usual air) has been above `local_conditions::kVocStaleMaxIndex` (250, `Poor`) for `kAirQualityPoorSamples` one-second samples (#157) | `VENTILATE` | Static text | 10 min debounce; clears when the air recovers |
 | `PinterColdCrashWeather` | Alert for frost, Warning for warm | a Pinter is cold crashing outside (it starts there; `CRASH IN [Fridge]` on the STAGE page exempts it) and `cold_crash_weather::outlook()` finds frost (<= -1 C) in the next 24 hours, from the hourly rows or else today's and tomorrow's lows; or more than half of its remaining days average over 8 C (#232) | `PINTER FROST` or `PINTER WARM` | Dynamic detail (the temperature, the Pinters outside, what to do) | Needs a synced clock and current weather. Thresholds are in `include/core/cold_crash_weather.h`, shared with the Pinter page's rating. The outhouse offset is the household's, set from HA's Outhouse offset select and shared with the Pinters (0 C until measured). Accepted per unit for now; shared acceptance and phone forwarding are #234 |
 
+## Alerts In Home Assistant
+
+Every change to an alert goes to Home Assistant as an event (#234):
+`raised` when it goes from clear to active or gets more severe while active,
+`cleared` when it ends on its own, and `accepted` on ACCEPT. alert_controller
+queues them (`alert_events.h`, the newest 8) and mqtt_manager publishes them
+on `<base>/<mac>/alert` for each panel's Alert event entity. Alerts every
+panel raises alike (`alert_events::household()`: weather and official
+warnings, UNIT OFFLINE, MIXED FIRMWARE, PINTER FROST/WARM) are sent by one
+panel only, the online one with the lowest MAC. Setup, and an automation
+that sends them to a phone with ntfy: docs/home-assistant-setup.md.
+
 ## Shared Acceptance Of Weather Alerts
 
 `OfficialWeatherWarning`, `WeatherProviderWarning`, `WeatherTemperatureWarning`

@@ -222,6 +222,75 @@ CCU's device, so in the automation editor pick **Device**, the CCU, and
 - Taking a key off the list removes its trigger from HA.
 - The web preview's keypad works the same way, which helps when testing.
 
+### Alerts to a phone (#234)
+
+Each panel has an **Alert** event entity (for example
+`event.merlin_ccu_hardware_alert`). It fires whenever one of the panel's
+alerts is raised (or gets more severe, such as PINTER WARM turning to
+PINTER FROST), clears, or is accepted. Its event types are `raised`,
+`cleared` and `accepted`, and its attributes are:
+
+| Attribute | Example | Meaning |
+| --- | --- | --- |
+| `unit` | `merlinccu1` | The panel |
+| `code` | `pinter_cold_crash_weather` | Which alert, a stable name to match on |
+| `summary` | `PINTER FROST` | The alert's name on the panel |
+| `severity` | `alert` | `message`, `warning` or `alert` |
+| `count` | `1` | Times raised since last accepted |
+| `shared` | `true` | Every panel raises it alike: weather, warnings, other units, the Pinters |
+| `at_start` | `false` | Raised within 2 minutes of the panel starting, so a restart re-raising it |
+| `detail` | `Frost forecast for the outhouse: -2 C ...` | The detail text, on `raised` |
+
+A shared alert is reported only by the online panel with the lowest MAC, so
+it arrives once, not once per panel. Events are not retained, and one that
+happens while MQTT is down is dropped: the panel's History is the record.
+The topic is `<base>/<mac>/alert`.
+
+To send them to a phone with ntfy:
+
+1. Add HA's **ntfy** integration (Settings > Devices & services > Add
+   integration > ntfy) with a topic for household alerts. ntfy.sh topics are
+   open to anyone who knows the name, so make it long and random, and keep it
+   out of this repository. HA creates a notify entity for the topic.
+2. Add this automation, with your panels' Alert entities and your ntfy
+   entity. Alerts go at priority 5 (like Uptime Kuma's, through silent mode)
+   and warnings at 4; messages are not sent, nor warnings re-raised by a
+   restart, nor HA's own messages coming back.
+
+```yaml
+alias: MerlinCCU alerts to phone
+mode: queued
+triggers:
+  - trigger: state
+    entity_id:
+      - event.merlin_ccu_hardware_alert
+      - event.merlin_ccu_dev_alert
+      - event.dining_room_merlin_ccu_pimoroni_alert
+    not_from: unavailable
+conditions:
+  - condition: template
+    value_template: >
+      {% set a = trigger.to_state.attributes %}
+      {{ a.event_type == 'raised' and a.severity in ['warning', 'alert']
+         and a.code != 'home_assistant_message'
+         and not (a.at_start and a.severity != 'alert') }}
+actions:
+  - action: ntfy.publish
+    target:
+      entity_id: notify.YOUR_NTFY_TOPIC_ENTITY
+    data:
+      title: "{{ trigger.to_state.attributes.unit }}: {{ trigger.to_state.attributes.summary }}"
+      message: "{{ trigger.to_state.attributes.detail }}"
+      priority: "{{ 5 if trigger.to_state.attributes.severity == 'alert' else 4 }}"
+      tags:
+        - helicopter
+        - "{{ trigger.to_state.attributes.unit }}"
+```
+
+Check the entity ids under each panel's device, and the ntfy action's field
+names in the automation editor: `ntfy.publish` takes priority and tags; plain
+`notify.send_message` takes only a title and message.
+
 ## Several CCUs
 
 Units can share one network, one HA and one Mosquitto broker. Give each one:
