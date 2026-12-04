@@ -1,5 +1,6 @@
 #include "mqtt_commands.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 
@@ -22,6 +23,7 @@ constexpr std::array<TargetInfo, static_cast<size_t>(Target::Count)> kTargets = 
     {"page", "Page", "select", "mdi:page-next-outline"},
     {"message", "Message", "notify", "mdi:message-alert"},
     {"web_config", "Web config", "select", "mdi:web"},
+    {"outhouse_offset", "Outhouse offset", "select", "mdi:thermometer-plus"},
 }};
 
 constexpr std::array<const char*, 5> kLampOptions = {"auto", "off", "on", "flash_slow",
@@ -29,6 +31,13 @@ constexpr std::array<const char*, 5> kLampOptions = {"auto", "off", "on", "flash
 constexpr std::array<const char*, 4> kBrightnessOptions = {"off", "low", "medium", "high"};
 constexpr std::array<const char*, 2> kDisplayOptions = {"awake", "screen_saver"};
 constexpr std::array<const char*, 2> kWebConfigOptions = {"disabled", "enabled"};
+/// Whole degrees from kMinOuthouseOffsetCelsius to kMaxOuthouseOffsetCelsius.
+constexpr std::array<const char*, 16> kOuthouseOffsetOptions = {
+    "-5 C", "-4 C", "-3 C", "-2 C", "-1 C", "0 C",  "+1 C", "+2 C",
+    "+3 C", "+4 C", "+5 C", "+6 C", "+7 C", "+8 C", "+9 C", "+10 C"};
+static_assert(kOuthouseOffsetOptions.size() ==
+                  static_cast<size_t>(kMaxOuthouseOffsetCelsius - kMinOuthouseOffsetCelsius + 1),
+              "one outhouse offset option per degree");
 
 /// @brief Pages HA can open, in option order.
 struct PageOption
@@ -183,6 +192,9 @@ const char* options_json(Target target)
                "\"local_conditions\"]";
     case Target::WebConfig:
         return "[\"disabled\",\"enabled\"]";
+    case Target::OuthouseOffset:
+        return "[\"-5 C\",\"-4 C\",\"-3 C\",\"-2 C\",\"-1 C\",\"0 C\",\"+1 C\",\"+2 C\","
+               "\"+3 C\",\"+4 C\",\"+5 C\",\"+6 C\",\"+7 C\",\"+8 C\",\"+9 C\",\"+10 C\"]";
     case Target::Message:
     case Target::Count:
         break;
@@ -206,11 +218,27 @@ const char* option_name(Target target, uint8_t value)
         return value < kPageOptions.size() ? kPageOptions[value].name : nullptr;
     case Target::WebConfig:
         return value < kWebConfigOptions.size() ? kWebConfigOptions[value] : nullptr;
+    case Target::OuthouseOffset:
+        return value < kOuthouseOffsetOptions.size() ? kOuthouseOffsetOptions[value] : nullptr;
     case Target::Message:
     case Target::Count:
         break;
     }
     return nullptr;
+}
+
+uint8_t outhouse_offset_option(int8_t celsius)
+{
+    return static_cast<uint8_t>(
+        std::clamp(celsius, kMinOuthouseOffsetCelsius, kMaxOuthouseOffsetCelsius) -
+        kMinOuthouseOffsetCelsius);
+}
+
+int8_t outhouse_offset_celsius(uint8_t value)
+{
+    const int offset = static_cast<int>(value) + kMinOuthouseOffsetCelsius;
+    return static_cast<int8_t>(
+        std::clamp<int>(offset, kMinOuthouseOffsetCelsius, kMaxOuthouseOffsetCelsius));
 }
 
 MenuPage page_for(uint8_t value)
@@ -287,6 +315,9 @@ std::optional<Command> parse(Target target, std::string_view payload)
         break;
     case Target::WebConfig:
         value = find_option(kWebConfigOptions, name);
+        break;
+    case Target::OuthouseOffset:
+        value = find_option(kOuthouseOffsetOptions, name);
         break;
     case Target::Message:
     case Target::Count:

@@ -9,19 +9,15 @@
 
 /// @brief Whether the weather suits cold crashing a Pinter outside the
 /// fridge (#232).
-/// @details The fridge holds kPinterFridgeCapacity Pinters, and cold crash
-/// takes no fridge slot in the Pinter model, so a Pinter cold crashing is
-/// taken to be outside (an outhouse or shed). The forecast's lows and highs,
-/// plus an offset for how much warmer the outhouse runs than the open air,
-/// rate each day of the cold crash and warn of frost. Pure, so host tests
-/// cover it; the thresholds live here, beside the alert that uses them.
+/// @details A cold crash starts outside (an outhouse or shed); the fridge
+/// has room for one, moved there on the STAGE page. For one outside, the
+/// forecast's lows and highs, plus the household's outhouse offset (how much
+/// warmer the outhouse runs than the open air), rate each day of the cold
+/// crash and warn of frost. Pure, so host tests cover it; the thresholds live
+/// here, beside the alert that uses them.
 namespace cold_crash_weather
 {
 
-/// @brief How much warmer the outhouse is than the forecast, in degrees C.
-/// @details 0 until measured: it errs towards warning of frost. A sheltered
-/// outhouse usually runs a degree or two warmer than the open air at night.
-inline constexpr float kOuthouseOffsetCelsius = 0.0F;
 /// @brief At or below this the beer may freeze (a 4-5% beer freezes at about
 /// -2 C) and a sustained frost can split the pack.
 inline constexpr float kFrostMaxCelsius = -1.0F;
@@ -48,16 +44,20 @@ enum class Rating : uint8_t
 /// or `-` when unknown (LBL-4, LBL-10).
 const char* rating_text(Rating rating);
 
-/// @brief Rates one day from its forecast low and high (degrees C), the
-/// outhouse offset added.
-Rating rate_day(float low_celsius, float high_celsius);
+/// @brief Rates one day from its forecast low and high (degrees C), with
+/// `offset_celsius` (the outhouse offset, ConsoleState) added.
+/// @details A sheltered outhouse usually runs a degree or two warmer than
+/// the open air at night; the offset defaults to 0, erring towards warning of
+/// frost.
+Rating rate_day(float low_celsius, float high_celsius, float offset_celsius);
 
-/// @brief What the forecast holds for a cold crash running from today to
-/// `until_day` (local days since 1970).
+/// @brief What the forecast holds for a cold crash running from `first_day`
+/// to `last_day` (local days since 1970).
 struct Outlook
 {
     /// The worst rating over the cold crash's days, frost in the next 24
-    /// hours included; Unknown without a forecast covering them.
+    /// hours included once it has started; Unknown without a forecast
+    /// covering any of them.
     Rating rating = Rating::Unknown;
     /// The coldest forecast for the outhouse in the next kFrostLookaheadHours
     /// (hourly rows, else today's and tomorrow's lows), when it is a frost.
@@ -68,9 +68,13 @@ struct Outlook
     float warm_celsius = 0.0F;
 };
 
-/// @brief The outlook for a cold crash from `today` to `until_day`, from the
-/// hourly and daily forecast rows. `today` 0 (no clock) gives Unknown.
-Outlook outlook(const HomeAssistantStatus& weather, uint32_t today, uint32_t until_day);
+/// @brief The outlook for a cold crash from `first_day` to `last_day`, from
+/// the hourly and daily forecast rows, the outhouse `offset_celsius` added.
+/// @details Days before today are skipped. Frost in the next 24 hours counts
+/// only for a cold crash already running (`first_day` <= `today`): a planned
+/// one is rated on its own days. `today` 0 (no clock) gives Unknown.
+Outlook outlook(const HomeAssistantStatus& weather, uint32_t today, uint32_t first_day,
+                uint32_t last_day, float offset_celsius);
 
 /// @brief The local day a daily row covers, from its `YYYY-MM-DD` date, or
 /// nothing if the date does not read.

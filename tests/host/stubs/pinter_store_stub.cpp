@@ -11,10 +11,12 @@
 namespace pinter_store
 {
 
-bool save(const std::array<PinterStatus, kPinterCount>& pinters, const PinterSyncStamp& stamp)
+bool save(const std::array<PinterStatus, kPinterCount>& pinters, const PinterSyncStamp& stamp,
+          int8_t outhouse_offset_celsius)
 {
     (void)pinters;
     (void)stamp;
+    (void)outhouse_offset_celsius;
     return true;
 }
 

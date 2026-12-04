@@ -678,6 +678,14 @@ inline constexpr size_t kPinterBrewCatalogueCount = 35;
 inline constexpr uint8_t kDefaultPinterBrewIndex = 0U;
 inline constexpr uint8_t kPinterBrewDockCapacity = 3U;
 inline constexpr uint8_t kPinterFridgeCapacity = 2U;
+/// @brief Pinters that can cold crash in the fridge at once (#232): one
+/// cold crashing takes more room than one conditioning, so only one fits.
+/// It also takes one of the kPinterFridgeCapacity slots.
+inline constexpr uint8_t kPinterFridgeColdCrashCapacity = 1U;
+/// @brief Range of the household's outhouse offset (#232): how much warmer
+/// than the forecast the outhouse runs, in whole degrees C.
+inline constexpr int8_t kMinOuthouseOffsetCelsius = -5;
+inline constexpr int8_t kMaxOuthouseOffsetCelsius = 10;
 inline constexpr size_t kPinterBrewListVisibleCount = 8;
 /// @brief Pages needed to show the whole brew catalogue on Select Brew.
 /// @details Shared by the header title (`SELECT BREW n/m`) and the footer
@@ -728,6 +736,9 @@ enum class SoftKeyRoute : uint8_t
     CancelPinterReset,
     /// Puts the selected Pinter into stage `slot` (a PinterState, #236).
     SetPinterStage,
+    /// Moves the selected Pinter's cold crash between outside and the fridge
+    /// (#232).
+    TogglePinterCrashPlace,
     /// Device Identity: clear a forgotten web PIN (#158), with a confirm step.
     RequestClearWebPin,
     ConfirmClearWebPin,
@@ -1085,6 +1096,10 @@ struct PinterStatus
     std::array<char, 24> label;
     PinterState state;
     uint8_t brew_index;
+    /// @brief Cold crashing in the fridge rather than outside (#232); only
+    /// meaningful in ColdCrash. Sits in what was padding, so the saved
+    /// layout of the other fields is unchanged (see the static_assert below).
+    bool cold_crash_in_fridge;
     uint32_t brew_start_day;
     uint32_t cold_crash_start_day;
     uint32_t conditioning_start_day;
@@ -1094,6 +1109,12 @@ struct PinterStatus
     uint8_t planned_conditioning_days;
     bool cold_crash_used;
 };
+
+// Pinter flash slots store PinterStatus as raw bytes; versions 1 and 2 were
+// written before cold_crash_in_fridge, which took padding. Keep the rest
+// where it was so those slots still read (pinter_persistence.cpp).
+static_assert(sizeof(PinterStatus) == 48U && offsetof(PinterStatus, brew_start_day) == 28U,
+              "PinterStatus layout is saved in flash");
 
 /// @brief Which version of the household's Pinter list a panel holds (#235).
 /// @details Every panel shares one list over MQTT. `rev` rises with each
@@ -1215,6 +1236,10 @@ struct ConsoleState
     /// revision it has seen from any panel (#235).
     PinterSyncStamp pinter_stamp;
     uint32_t pinter_highest_seen_rev;
+    /// @brief How much warmer the outhouse runs than the forecast, whole
+    /// degrees C (#232). Shared with the Pinter list, since the household
+    /// has one outhouse.
+    int8_t outhouse_offset_celsius;
     std::array<ShareWatchEntry, kMaxWatchedShares> watched_shares;
     /// @brief The Controls page's list from Home Assistant (#152).
     HomeControls home_controls;

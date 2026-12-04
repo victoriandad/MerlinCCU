@@ -55,6 +55,29 @@ std::optional<uint32_t> number_field(std::string_view json, std::string_view key
     return read_number(json, pos);
 }
 
+/// @brief Reads the whole number after `"key":`, which may be negative.
+std::optional<int32_t> signed_field(std::string_view json, std::string_view key)
+{
+    const size_t found = json.find(key);
+    if (found == std::string_view::npos)
+    {
+        return std::nullopt;
+    }
+    size_t pos = found + key.size();
+    const bool negative = pos < json.size() && json[pos] == '-';
+    if (negative)
+    {
+        ++pos;
+    }
+    const std::optional<uint32_t> magnitude = read_number(json, pos);
+    if (!magnitude.has_value() || *magnitude > static_cast<uint32_t>(INT16_MAX))
+    {
+        return std::nullopt;
+    }
+    const int32_t value = static_cast<int32_t>(*magnitude);
+    return negative ? -value : value;
+}
+
 /// @brief Expects `c` at `pos` and moves past it.
 bool expect(std::string_view text, size_t& pos, char c)
 {
@@ -70,7 +93,7 @@ bool expect(std::string_view text, size_t& pos, char c)
 bool fill_record(PinterStatus& pinter, const std::array<uint32_t, kRecordFields>& v)
 {
     if (v[0] > kLastState || v[1] >= kPinterBrewCatalogueCount || v[6] > kMaxDays ||
-        v[7] > kMaxDays || v[8] > kMaxDays || v[9] > 1U)
+        v[7] > kMaxDays || v[8] > kMaxDays || v[9] > 1U || v[10] > 1U)
     {
         return false;
     }
@@ -85,6 +108,7 @@ bool fill_record(PinterStatus& pinter, const std::array<uint32_t, kRecordFields>
     pinter.planned_cold_crash_days = static_cast<uint8_t>(v[7]);
     pinter.planned_conditioning_days = static_cast<uint8_t>(v[8]);
     pinter.cold_crash_used = v[9] != 0U;
+    pinter.cold_crash_in_fridge = v[10] != 0U;
     return true;
 }
 
@@ -140,7 +164,8 @@ bool same_records(const std::array<PinterStatus, kPinterCount>& a,
             x.planned_brewing_days != y.planned_brewing_days ||
             x.planned_cold_crash_days != y.planned_cold_crash_days ||
             x.planned_conditioning_days != y.planned_conditioning_days ||
-            x.cold_crash_used != y.cold_crash_used)
+            x.cold_crash_used != y.cold_crash_used ||
+            x.cold_crash_in_fridge != y.cold_crash_in_fridge)
         {
             return false;
         }
@@ -160,7 +185,7 @@ void adopt_records(std::array<PinterStatus, kPinterCount>& to,
 }
 
 bool format(const PinterSyncStamp& stamp, const std::array<PinterStatus, kPinterCount>& pinters,
-            char* out, size_t out_size)
+            int8_t outhouse_offset_celsius, char* out, size_t out_size)
 {
     if (out == nullptr || out_size == 0U)
     {
@@ -189,10 +214,12 @@ bool format(const PinterSyncStamp& stamp, const std::array<PinterStatus, kPinter
         used += static_cast<size_t>(written);
         return true;
     };
-    if (!append(std::snprintf(out, out_size, "{\"v\":%lu,\"rev\":%lu,\"ts\":%lu,\"unit\":\"%s\",\"p\":[",
+    if (!append(std::snprintf(out, out_size,
+                              "{\"v\":%lu,\"rev\":%lu,\"ts\":%lu,\"unit\":\"%s\",\"o\":%d,\"p\":[",
                               static_cast<unsigned long>(kSchemaVersion),
                               static_cast<unsigned long>(stamp.rev),
-                              static_cast<unsigned long>(stamp.ts), unit.data())))
+                              static_cast<unsigned long>(stamp.ts), unit.data(),
+                              static_cast<int>(outhouse_offset_celsius))))
     {
         out[0] = '\0';
         return false;
@@ -201,7 +228,7 @@ bool format(const PinterSyncStamp& stamp, const std::array<PinterStatus, kPinter
     {
         const PinterStatus& p = pinters[i];
         if (!append(std::snprintf(
-                out + used, out_size - used, "%s[%u,%u,%lu,%lu,%lu,%lu,%u,%u,%u,%u]",
+                out + used, out_size - used, "%s[%u,%u,%lu,%lu,%lu,%lu,%u,%u,%u,%u,%u]",
                 i == 0U ? "" : ",", static_cast<unsigned>(p.state),
                 static_cast<unsigned>(p.brew_index), static_cast<unsigned long>(p.brew_start_day),
                 static_cast<unsigned long>(p.cold_crash_start_day),
@@ -209,7 +236,8 @@ bool format(const PinterSyncStamp& stamp, const std::array<PinterStatus, kPinter
                 static_cast<unsigned long>(p.ready_day),
                 static_cast<unsigned>(p.planned_brewing_days),
                 static_cast<unsigned>(p.planned_cold_crash_days),
-                static_cast<unsigned>(p.planned_conditioning_days), p.cold_crash_used ? 1U : 0U)))
+                static_cast<unsigned>(p.planned_conditioning_days), p.cold_crash_used ? 1U : 0U,
+                p.cold_crash_in_fridge ? 1U : 0U)))
         {
             out[0] = '\0';
             return false;
@@ -236,9 +264,17 @@ std::optional<Shared> parse(std::string_view json)
         return std::nullopt;
     }
 
+    const std::optional<int32_t> offset = signed_field(json, "\"o\":");
+    if (!offset.has_value() || *offset < kMinOuthouseOffsetCelsius ||
+        *offset > kMaxOuthouseOffsetCelsius)
+    {
+        return std::nullopt;
+    }
+
     Shared shared = {};
     shared.stamp.rev = *rev;
     shared.stamp.ts = *ts;
+    shared.outhouse_offset_celsius = static_cast<int8_t>(*offset);
 
     constexpr std::string_view kUnitKey = "\"unit\":\"";
     const size_t unit_at = json.find(kUnitKey);

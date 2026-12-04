@@ -277,18 +277,44 @@ const char* build_slot_softkey_label(const ConsoleState& console_state, SoftKeyI
     char stage[kPinterSlotStageCapacity] = {};
     const uint32_t today = current_event_day(console_state);
     const uint32_t target_day = pinter_scheduling::current_stage_target_day(pinter);
-    const cold_crash_weather::Rating outhouse =
-        pinter.state == PinterState::ColdCrash
-            ? cold_crash_weather::outlook(console_state.home_assistant_status, today, target_day)
-                  .rating
-            : cold_crash_weather::Rating::Unknown;
-    if (outhouse != cold_crash_weather::Rating::Unknown && today != 0U && target_day != 0U)
+    const unsigned days_left =
+        static_cast<unsigned>(target_day > today ? target_day - today : 0U);
+    const float offset = static_cast<float>(console_state.outhouse_offset_celsius);
+    // Cold crashing outside, or about to (#232): how the forecast suits it
+    // matters more than a ready date days away, so it takes the date's place.
+    // A cold crash still to come is rated once the forecast reaches it.
+    cold_crash_weather::Rating outhouse = cold_crash_weather::Rating::Unknown;
+    if (pinter_scheduling::cold_crashing_outside(pinter))
     {
-        // Cold crashing outside (#232): how the forecast suits it matters
-        // more than a ready date days away, so it takes the date's place.
-        std::snprintf(stage, sizeof(stage), "%s %ud, %s", state_text,
-                      static_cast<unsigned>(target_day > today ? target_day - today : 0U),
+        outhouse = cold_crash_weather::outlook(console_state.home_assistant_status, today,
+                                               today, target_day, offset)
+                       .rating;
+    }
+    cold_crash_weather::Rating coming = cold_crash_weather::Rating::Unknown;
+    if (pinter_scheduling::has_pending_cold_crash(pinter) && target_day != 0U)
+    {
+        coming = cold_crash_weather::outlook(console_state.home_assistant_status, today,
+                                             target_day,
+                                             target_day + pinter.planned_cold_crash_days, offset)
+                     .rating;
+    }
+    if (today == 0U || target_day == 0U)
+    {
+        std::snprintf(stage, sizeof(stage), "%s", state_text);
+    }
+    else if (pinter.state == PinterState::ColdCrash && pinter.cold_crash_in_fridge)
+    {
+        std::snprintf(stage, sizeof(stage), "%s %ud, Fridge", state_text, days_left);
+    }
+    else if (outhouse != cold_crash_weather::Rating::Unknown)
+    {
+        std::snprintf(stage, sizeof(stage), "%s %ud, %s", state_text, days_left,
                       cold_crash_weather::rating_text(outhouse));
+    }
+    else if (coming != cold_crash_weather::Rating::Unknown)
+    {
+        std::snprintf(stage, sizeof(stage), "%s %ud, Crash %s", state_text, days_left,
+                      cold_crash_weather::rating_text(coming));
     }
     else if (countdown_text[0] == '\0')
     {
@@ -403,6 +429,12 @@ const char* build_primary_action_label(SoftKeyId key, const ConsoleState& consol
         std::snprintf(buffer, buffer_capacity, "FRIDGE");
         return buffer;
     case PinterState::ColdCrash:
+        if (pinter.cold_crash_in_fridge)
+        {
+            // Already in the fridge (#232): it conditions where it is.
+            std::snprintf(buffer, buffer_capacity, "CONDITION");
+            return buffer;
+        }
         if (fridge_count(console_state) >= kPinterFridgeCapacity)
         {
             std::snprintf(buffer, buffer_capacity, "FRIDGE\n[Full]");
@@ -457,7 +489,7 @@ void update_block_reason(ConsoleState& console_state)
         }
         break;
     case PinterState::ColdCrash:
-        if (fridge_slots_used >= kPinterFridgeCapacity)
+        if (!pinter.cold_crash_in_fridge && fridge_slots_used >= kPinterFridgeCapacity)
         {
             std::snprintf(reason.data(), reason.size(), "FRIDGE FULL (%u/%u) - FREE A SLOT",
                           static_cast<unsigned>(fridge_slots_used),
@@ -626,6 +658,34 @@ bool set_selected_stage(ConsoleState& console_state, PinterState target)
     return true;
 }
 
+bool toggle_selected_crash_place(ConsoleState& console_state)
+{
+    PinterStatus& pinter = selected(console_state);
+    if (!pinter_scheduling::toggle_crash_place(
+            pinter, fridge_count(console_state),
+            pinter_scheduling::fridge_cold_crash_count(console_state.pinters)))
+    {
+        return false;
+    }
+    std::printf("Pinter %s: cold crashing %s\n", pinter.label.data(),
+                pinter.cold_crash_in_fridge ? "in the fridge" : "outside");
+    mark_changed();
+    return true;
+}
+
+bool set_outhouse_offset(ConsoleState& console_state, int8_t celsius)
+{
+    const int8_t clamped =
+        std::clamp(celsius, kMinOuthouseOffsetCelsius, kMaxOuthouseOffsetCelsius);
+    if (clamped == console_state.outhouse_offset_celsius)
+    {
+        return false;
+    }
+    console_state.outhouse_offset_celsius = clamped;
+    mark_changed();
+    return true;
+}
+
 bool flush_pending_save(ConsoleState& console_state, uint32_t now_utc)
 {
     if (!g_pinter_save_pending)
@@ -643,7 +703,8 @@ bool flush_pending_save(ConsoleState& console_state, uint32_t now_utc)
             highest, now_utc, std::string_view(console_state.wifi_status.host_name.data()));
         console_state.pinter_highest_seen_rev = console_state.pinter_stamp.rev;
     }
-    return pinter_store::save(console_state.pinters, console_state.pinter_stamp);
+    return pinter_store::save(console_state.pinters, console_state.pinter_stamp,
+                              console_state.outhouse_offset_celsius);
 }
 
 bool apply_shared(ConsoleState& console_state, const pinter_sync::Shared& shared)
@@ -657,7 +718,9 @@ bool apply_shared(ConsoleState& console_state, const pinter_sync::Shared& shared
         return false;
     }
     console_state.pinter_stamp = shared.stamp;
-    if (pinter_sync::same_records(console_state.pinters, shared.pinters))
+    const bool same_offset = console_state.outhouse_offset_celsius == shared.outhouse_offset_celsius;
+    console_state.outhouse_offset_celsius = shared.outhouse_offset_celsius;
+    if (same_offset && pinter_sync::same_records(console_state.pinters, shared.pinters))
     {
         // Same list, newer stamp (a panel that changed and changed back):
         // keep the stamp so this panel agrees, but nothing to redraw.
@@ -788,6 +851,25 @@ void build_stage_softkeys(ConsoleState& console_state, SoftKeyMap& softkeys)
                      softkey::option(option.caption, SoftKeyRoute::SetPinterStage,
                                      static_cast<uint8_t>(option.state),
                                      pinter.state == option.state));
+    }
+
+    // Where a cold crash is happening (#232): it starts outside; the fridge
+    // has room for one. A move the fridge cannot take is a status key (SK-5).
+    const pinter_scheduling::PlaceBlock place = pinter_scheduling::place_block(
+        pinter, fridge_count(console_state),
+        pinter_scheduling::fridge_cold_crash_count(console_state.pinters));
+    if (place == pinter_scheduling::PlaceBlock::FridgeFull)
+    {
+        softkey::set(softkeys, SoftKeyId::Right1,
+                     softkey::status(SoftKeyId::Right1, "CRASH IN", "Fridge full"));
+    }
+    else if (place == pinter_scheduling::PlaceBlock::None)
+    {
+        softkey::set(softkeys, SoftKeyId::Right1,
+                     softkey::toggle(SoftKeyId::Right1, "CRASH IN",
+                                     pinter.cold_crash_in_fridge ? "Fridge" : "Outside",
+                                     SoftKeyRoute::TogglePinterCrashPlace,
+                                     console_state.selected_pinter_index));
     }
     softkey::set(softkeys, SoftKeyId::Right4,
                  softkey::action("RESET", SoftKeyRoute::RequestPinterReset));

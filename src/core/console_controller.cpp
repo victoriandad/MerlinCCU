@@ -555,6 +555,8 @@ bool apply_softkey_route(SoftKeyRoute route, uint8_t slot)
         }
         return pinter_controller::set_selected_stage(g_console_state,
                                                      static_cast<PinterState>(slot));
+    case SoftKeyRoute::TogglePinterCrashPlace:
+        return pinter_controller::toggle_selected_crash_place(g_console_state);
     case SoftKeyRoute::RequestClearWebPin:
         if (!config_manager::settings().web_pin_set)
         {
@@ -939,6 +941,11 @@ bool apply_mqtt_command(const mqtt_commands::Command& command)
             (void)settings_controller::toggle_remote_config_enabled();
         }
         break;
+    case Target::OuthouseOffset:
+        // Shared with the Pinters, so every panel takes it (#232).
+        (void)pinter_controller::set_outhouse_offset(
+            g_console_state, mqtt_commands::outhouse_offset_celsius(command.value));
+        break;
     case Target::Count:
         return false;
     }
@@ -996,9 +1003,10 @@ bool apply_runtime_config(const RuntimeConfig& settings)
 
 /// @brief Overwrites Pinter vessel state with previously persisted data.
 void apply_persisted_pinters(const std::array<PinterStatus, kPinterCount>& pinters,
-                             const PinterSyncStamp& stamp)
+                             const PinterSyncStamp& stamp, int8_t outhouse_offset_celsius)
 {
     g_console_state.pinters = pinters;
+    g_console_state.outhouse_offset_celsius = outhouse_offset_celsius;
     g_console_state.pinter_stamp = stamp;
     g_console_state.pinter_highest_seen_rev = stamp.rev;
 }

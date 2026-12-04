@@ -24,12 +24,16 @@ namespace pinter_store
 /// hardware-derived reservation.
 inline constexpr uint32_t kReservedFlashBytes = 4096U * 2U;
 
-/// @brief Loads persisted Pinter state and its stamp from flash, if any.
+/// @brief Loads persisted Pinter state, its stamp and the household's
+/// outhouse offset (#232) from flash, if any.
 /// @details Returns false (and leaves the outputs untouched) when flash has
 /// no valid saved snapshot yet -- callers should keep their own defaults.
-bool load(std::array<PinterStatus, kPinterCount>* out_pinters, PinterSyncStamp* out_stamp);
+bool load(std::array<PinterStatus, kPinterCount>* out_pinters, PinterSyncStamp* out_stamp,
+          int8_t* out_outhouse_offset_celsius);
 
-/// @brief Persists the given Pinter state and its stamp to flash.
-bool save(const std::array<PinterStatus, kPinterCount>& pinters, const PinterSyncStamp& stamp);
+/// @brief Persists the given Pinter state, its stamp and the outhouse offset
+/// to flash.
+bool save(const std::array<PinterStatus, kPinterCount>& pinters, const PinterSyncStamp& stamp,
+          int8_t outhouse_offset_celsius);
 
 } // namespace pinter_store
