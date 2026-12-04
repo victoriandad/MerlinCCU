@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 
 #include "console_model.h"
 #include "environment_sensor_manager.h"
@@ -127,5 +128,22 @@ inline constexpr char kHomeAssistantUnknownPayload[] = "None";
 void format_home_assistant_state(RoomReading reading,
                                  const environment_sensor_manager::EnvironmentSensorStatus& status,
                                  char* out, size_t out_size);
+
+/// @brief The calibrated temperature (°C), humidity (%) or pressure (hPa) in
+/// tenths, rounded as published to Home Assistant, for example 214 for 21.4.
+/// @return Empty with no reading, or for `VocIndex` and `AirQuality`.
+std::optional<int32_t>
+room_reading_tenths(RoomReading reading,
+                    const environment_sensor_manager::EnvironmentSensorStatus& status);
+
+/// @brief The air quality as published to Home Assistant: `learning`,
+/// `fresh`, `normal`, `stale` or `poor`.
+/// @return Null with no reading.
+const char*
+air_quality_state(const environment_sensor_manager::EnvironmentSensorStatus& status);
+
+/// @brief True when the sensor board is on and its SGP40 air-quality sensor
+/// was found.
+bool air_quality_sensor_fitted(const environment_sensor_manager::EnvironmentSensorStatus& status);
 
 } // namespace local_conditions

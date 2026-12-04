@@ -196,6 +196,41 @@ HOST_TEST(home_assistant_states_are_bare_numbers_or_none)
     EXPECT_TRUE(std::strcmp(state(RoomReading::Humidity), "None") == 0);
 }
 
+HOST_TEST(room_readings_in_tenths_match_the_home_assistant_states)
+{
+    using local_conditions::RoomReading;
+    environment_sensor_manager::EnvironmentSensorStatus sensor = {};
+    sensor.enabled = true;
+    EXPECT_FALSE(local_conditions::room_reading_tenths(RoomReading::Temperature, sensor));
+    EXPECT_TRUE(local_conditions::air_quality_state(sensor) == nullptr);
+
+    sensor.bme_reading_valid = true;
+    sensor.bme_temperature_centi_celsius = 2146;
+    sensor.bme_humidity_milli_percent = 47349U;
+    sensor.bme_pressure_pa = 101155U;
+    EXPECT_EQ(*local_conditions::room_reading_tenths(RoomReading::Temperature, sensor), 215);
+    EXPECT_EQ(*local_conditions::room_reading_tenths(RoomReading::Humidity, sensor), 473);
+    EXPECT_EQ(*local_conditions::room_reading_tenths(RoomReading::Pressure, sensor), 10116);
+    EXPECT_FALSE(local_conditions::room_reading_tenths(RoomReading::VocIndex, sensor));
+
+    sensor.air_quality_raw_valid = true;
+    EXPECT_TRUE(std::strcmp(local_conditions::air_quality_state(sensor), "learning") == 0);
+}
+
+HOST_TEST(air_quality_sensor_counts_as_fitted_only_once_found_with_the_board_on)
+{
+    using environment_sensor_manager::EnvironmentSensorDevice;
+    environment_sensor_manager::EnvironmentSensorStatus sensor = {};
+    sensor.enabled = true;
+    sensor.devices[0] = {EnvironmentSensorDevice::Bme280OrBme680, 0x76U, true};
+    sensor.devices[1] = {EnvironmentSensorDevice::Sgp40, 0x59U, false};
+    EXPECT_FALSE(local_conditions::air_quality_sensor_fitted(sensor));
+    sensor.devices[1].detected = true;
+    EXPECT_TRUE(local_conditions::air_quality_sensor_fitted(sensor));
+    sensor.enabled = false;
+    EXPECT_FALSE(local_conditions::air_quality_sensor_fitted(sensor));
+}
+
 HOST_TEST(tap_threshold_reads_from_the_form_in_g)
 {
     uint16_t value = 777U;
