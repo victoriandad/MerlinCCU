@@ -21,6 +21,14 @@ bool update(const WifiStatus& wifi_status, const HomeAssistantStatus& home_assis
 /// @brief Returns the latest MQTT status snapshot for the UI/controller.
 const MqttStatus& status();
 
+/// @brief Broker sessions that failed in a row since the last good one: the
+/// reconnect backoff's count, for `/api/firmware`.
+uint32_t reconnect_failures();
+
+/// @brief A short lower-case name for `state`, such as `connecting`, for
+/// `/api/firmware`.
+const char* state_slug(MqttConnectionState state);
+
 /// @brief Returns the latest view of the other units on the broker (#210),
 /// as of the last update().
 const UnitFleet& unit_fleet();
