@@ -578,10 +578,13 @@ void reset_runtime(bool reset_publish_state)
     if (g_client != nullptr)
     {
         cyw43_arch_lwip_begin();
-        if (mqtt_client_is_connected(g_client))
-        {
-            mqtt_disconnect(g_client);
-        }
+        // Close in every state, not only when connected: a client still
+        // connecting (TCP or MQTT) owns a pcb and a cyclic timer whose
+        // argument is the client. Freeing it without closing leaves both to
+        // call into freed memory, which the next mqtt_client_new() reuses, and
+        // can keep later sessions from ever connecting. mqtt_disconnect() does
+        // nothing for a closed client and does not call connection_cb.
+        mqtt_disconnect(g_client);
         mqtt_client_free(g_client);
         cyw43_arch_lwip_end();
         g_client = nullptr;
@@ -2224,6 +2227,35 @@ bool update(const WifiStatus& wifi_status, const HomeAssistantStatus& home_assis
 const MqttStatus& status()
 {
     return g_status;
+}
+
+uint32_t reconnect_failures()
+{
+    return g_reconnect_backoff.failures();
+}
+
+const char* state_slug(MqttConnectionState state)
+{
+    switch (state)
+    {
+    case MqttConnectionState::Disabled:
+        return "disabled";
+    case MqttConnectionState::Unconfigured:
+        return "unconfigured";
+    case MqttConnectionState::WaitingForWifi:
+        return "waiting_for_wifi";
+    case MqttConnectionState::Resolving:
+        return "resolving";
+    case MqttConnectionState::Connecting:
+        return "connecting";
+    case MqttConnectionState::Connected:
+        return "connected";
+    case MqttConnectionState::AuthFailed:
+        return "auth_failed";
+    case MqttConnectionState::Error:
+        return "error";
+    }
+    return "unknown";
 }
 
 const UnitFleet& unit_fleet()

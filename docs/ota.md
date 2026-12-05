@@ -176,7 +176,10 @@ if the two would meet. The version and slot show on:
   `reset=`, `uptime_min=`, `wifi_connected=`, `mqtt_connected=`,
   `ha_connected=`, `stack_free=`, `heap_arena=` and `alerts=`, then
   `mqtt_unit=`, the unit's MQTT name for HA's Controls setup (#152), and
-  `units=`, the other units it sees online of those it knows (#210), and
+  `units=`, the other units it sees online of those it knows (#210), then
+  why MQTT is down: `mqtt_state=` (such as `connected`, `connecting` or
+  `error`), `mqtt_error=` (the last lwIP `err_t` or MQTT connection status,
+  0 for none) and `mqtt_failures=` (failed sessions in a row), and
   the memory peaks `lwip_mem_peak=`, `pbuf_pool_peak=`, `tcp_seg_peak=`,
   `ha_response_peak=`, `share_response_peak=` and `web_response_peak=`;
 - Home Assistant, over MQTT: a `Firmware` diagnostic sensor (the version,

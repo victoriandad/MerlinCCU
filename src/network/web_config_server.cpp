@@ -33,6 +33,7 @@
 #include "lwip/stats.h"
 #include "lwip/tcp.h"
 #include "mbedtls/sha256.h"
+#include "mqtt_manager.h"
 #include "ota_manager.h"
 #include "ota_upload.h"
 #include "page_table.h"
@@ -3843,6 +3844,9 @@ void handle_request(WebSession* session, tcp_pcb* pcb, const char* request)
             "%sunit=%s\nmac=%s\nversion=%s\nboard=%s\nslot=%s\nstate=%s\nreset=%s\nuptime_min=%lu\n"
             "wifi_connected=%d\nmqtt_connected=%d\nha_connected=%d\nstack_free=%lu\n"
             "heap_arena=%lu\nalerts=%u\nmqtt_unit=%s\nunits=%u/%u\n"
+            // Why MQTT is down: the state, the last lwIP err_t or MQTT
+            // connection status, and failed sessions in a row.
+            "mqtt_state=%s\nmqtt_error=%d\nmqtt_failures=%lu\n"
             // Peaks since boot, for sizing lwIP's pools (lwipopts.h) and the
             // response buffers: peak/size in bytes, or in pool entries.
             "lwip_mem_peak=%u/%u\npbuf_pool_peak=%u/%u\ntcp_seg_peak=%u/%u\n"
@@ -3860,6 +3864,8 @@ void handle_request(WebSession* session, tcp_pcb* pcb, const char* request)
             static_cast<unsigned long>(console.heap_status.arena_bytes),
             static_cast<unsigned>(console.alert_count), mqtt_unit, units_online,
             static_cast<unsigned>(console.unit_fleet.count),
+            mqtt_manager::state_slug(console.mqtt_status.state), console.mqtt_status.last_error,
+            static_cast<unsigned long>(mqtt_manager::reconnect_failures()),
             static_cast<unsigned>(lwip_stats.mem.max), static_cast<unsigned>(lwip_stats.mem.avail),
             static_cast<unsigned>(lwip_stats.memp[MEMP_PBUF_POOL]->max),
             static_cast<unsigned>(lwip_stats.memp[MEMP_PBUF_POOL]->avail),
