@@ -26,6 +26,7 @@
 #include "ha_key_list.h"
 #include "home_assistant_manager.h"
 #include "input.h"
+#include "local_conditions.h"
 #include "lwip/ip_addr.h"
 #include "lwip/memp.h"
 #include "lwip/pbuf.h"
@@ -908,6 +909,18 @@ void build_status_json()
     status.top_alert = top != nullptr ? top->summary.data() : "";
     status.units_online = units_online;
     status.units_known = console.unit_fleet.count;
+    // The calibrated values MQTT publishes, rounded the same way.
+    const environment_sensor_manager::EnvironmentSensorStatus& environment =
+        environment_sensor_manager::status();
+    using local_conditions::RoomReading;
+    status.temperature_deci_c =
+        local_conditions::room_reading_tenths(RoomReading::Temperature, environment);
+    status.humidity_deci_pct =
+        local_conditions::room_reading_tenths(RoomReading::Humidity, environment);
+    status.pressure_deci_hpa =
+        local_conditions::room_reading_tenths(RoomReading::Pressure, environment);
+    status.air_quality_fitted = local_conditions::air_quality_sensor_fitted(environment);
+    status.air_quality = local_conditions::air_quality_state(environment);
 
     const size_t header = std::strlen(kHttpJsonHeader);
     std::memcpy(g_response, kHttpJsonHeader, header);

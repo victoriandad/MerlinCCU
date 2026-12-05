@@ -80,7 +80,8 @@ A small JSON object (`status_json.h`, under 640 bytes) for the dashboard's
  "board":"pico2_w","uptime_s":3725,"wifi_connected":true,"rssi":-61,
  "ha_connected":true,"mqtt_connected":true,"free_heap":12288,
  "current_page":"HOME","alerts_active":1,"top_alert":"ENV SENSOR",
- "units_online":2,"units_known":2}
+ "units_online":2,"units_known":2,"temperature_c":21.4,
+ "humidity_pct":48.0,"pressure_hpa":1013.2,"air_quality":"normal"}
 ```
 
 | Field | Meaning |
@@ -94,6 +95,8 @@ A small JSON object (`status_json.h`, under 640 bytes) for the dashboard's
 | `current_page` | The page's header title, or `SCREEN SAVER` |
 | `alerts_active`, `top_alert` | Active alerts, and the most serious one's summary |
 | `units_online`, `units_known` | Other CCUs on the broker (#210) |
+| `temperature_c`, `humidity_pct`, `pressure_hpa` | Room readings to one decimal place: the calibrated values published to MQTT (pressure at sea level when the unit's height is set); `null` with no sensor board or before the first reading |
+| `air_quality` | Only when an SGP40 is fitted: `learning`, `fresh`, `normal`, `stale` or `poor`, as published to MQTT; `null` before the first reading |
 
 ### `GET /api/firmware`
 

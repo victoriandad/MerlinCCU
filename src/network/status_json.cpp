@@ -56,6 +56,36 @@ class Writer
         raw(digits);
     }
 
+    /// @brief A value held in tenths with one decimal place, such as 214 as
+    /// `21.4`, or `null` when empty.
+    void tenths(const std::optional<int32_t>& value)
+    {
+        if (!value.has_value())
+        {
+            raw("null");
+            return;
+        }
+        constexpr unsigned long kTenthsPerUnit = 10UL;
+        const bool negative = *value < 0;
+        const auto magnitude = static_cast<unsigned long>(
+            negative ? -static_cast<int64_t>(*value) : static_cast<int64_t>(*value));
+        char digits[24] = {};
+        std::snprintf(digits, sizeof(digits), "%s%lu.%lu", negative ? "-" : "",
+                      magnitude / kTenthsPerUnit, magnitude % kTenthsPerUnit);
+        raw(digits);
+    }
+
+    /// @brief A JSON string, or `null` when `text` is null.
+    void optional_string(const char* text)
+    {
+        if (text == nullptr)
+        {
+            raw("null");
+            return;
+        }
+        string(text);
+    }
+
     void boolean(bool value)
     {
         raw(value ? "true" : "false");
@@ -147,6 +177,17 @@ bool build(const Status& status, char* out, size_t out_size)
     json.number(status.units_online);
     json.field("units_known");
     json.number(status.units_known);
+    json.field("temperature_c");
+    json.tenths(status.temperature_deci_c);
+    json.field("humidity_pct");
+    json.tenths(status.humidity_deci_pct);
+    json.field("pressure_hpa");
+    json.tenths(status.pressure_deci_hpa);
+    if (status.air_quality_fitted)
+    {
+        json.field("air_quality");
+        json.optional_string(status.air_quality);
+    }
     json.raw("}\n");
     if (!json.finish())
     {

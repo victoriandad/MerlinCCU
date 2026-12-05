@@ -31,6 +31,13 @@ struct Status
     const char* top_alert; ///< Most serious active alert's summary, or "".
     uint8_t units_online;  ///< Other units online (#210).
     uint8_t units_known;
+    /// Calibrated room readings in tenths (214 is 21.4 °C), as published to
+    /// MQTT; null with no sensor or no reading yet.
+    std::optional<int32_t> temperature_deci_c;
+    std::optional<int32_t> humidity_deci_pct;
+    std::optional<int32_t> pressure_deci_hpa;
+    bool air_quality_fitted;  ///< Adds `air_quality`, only with an SGP40.
+    const char* air_quality; ///< MQTT air-quality state; null gives null.
 };
 
 /// @brief Writes `status` as JSON into `out`, text escaped.

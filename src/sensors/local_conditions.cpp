@@ -366,32 +366,14 @@ void format_home_assistant_state(RoomReading reading, const EnvironmentSensorSta
     }
     std::snprintf(out, out_size, "%s", kHomeAssistantUnknownPayload);
 
-    constexpr int32_t kCentiPerTenth = 10;
-    constexpr int32_t kMilliPercentPerTenth = 100;
-    constexpr int32_t kPascalsPerTenthHpa = 10;
     switch (reading)
     {
     case RoomReading::Temperature:
-        if (bme_reading_present(status))
-        {
-            write_tenths(round_div(status.bme_temperature_centi_celsius, kCentiPerTenth), out,
-                         out_size);
-        }
-        return;
     case RoomReading::Humidity:
-        if (bme_reading_present(status))
-        {
-            write_tenths(round_div(static_cast<int32_t>(status.bme_humidity_milli_percent),
-                                   kMilliPercentPerTenth),
-                         out, out_size);
-        }
-        return;
     case RoomReading::Pressure:
-        if (bme_reading_present(status))
+        if (const std::optional<int32_t> tenths = room_reading_tenths(reading, status))
         {
-            write_tenths(
-                round_div(static_cast<int32_t>(status.bme_pressure_pa), kPascalsPerTenthHpa), out,
-                out_size);
+            write_tenths(*tenths, out, out_size);
         }
         return;
     case RoomReading::VocIndex:
@@ -401,16 +383,63 @@ void format_home_assistant_state(RoomReading reading, const EnvironmentSensorSta
         }
         return;
     case RoomReading::AirQuality:
-        if (voc_reading_present(status))
+        if (const char* state = air_quality_state(status))
         {
-            std::snprintf(out, out_size, "%s", home_assistant_band(status.voc_index));
-        }
-        else if (status.enabled && status.air_quality_raw_valid)
-        {
-            std::snprintf(out, out_size, "%s", "learning");
+            std::snprintf(out, out_size, "%s", state);
         }
         return;
     }
+}
+
+std::optional<int32_t> room_reading_tenths(RoomReading reading,
+                                           const EnvironmentSensorStatus& status)
+{
+    if (!bme_reading_present(status))
+    {
+        return std::nullopt;
+    }
+    constexpr int32_t kCentiPerTenth = 10;
+    constexpr int32_t kMilliPercentPerTenth = 100;
+    constexpr int32_t kPascalsPerTenthHpa = 10;
+    switch (reading)
+    {
+    case RoomReading::Temperature:
+        return round_div(status.bme_temperature_centi_celsius, kCentiPerTenth);
+    case RoomReading::Humidity:
+        return round_div(static_cast<int32_t>(status.bme_humidity_milli_percent),
+                         kMilliPercentPerTenth);
+    case RoomReading::Pressure:
+        return round_div(static_cast<int32_t>(status.bme_pressure_pa), kPascalsPerTenthHpa);
+    case RoomReading::VocIndex:
+    case RoomReading::AirQuality:
+        break;
+    }
+    return std::nullopt;
+}
+
+const char* air_quality_state(const EnvironmentSensorStatus& status)
+{
+    if (voc_reading_present(status))
+    {
+        return home_assistant_band(status.voc_index);
+    }
+    if (status.enabled && status.air_quality_raw_valid)
+    {
+        return "learning";
+    }
+    return nullptr;
+}
+
+bool air_quality_sensor_fitted(const EnvironmentSensorStatus& status)
+{
+    return status.enabled &&
+           std::any_of(status.devices.begin(), status.devices.end(),
+                       [](const environment_sensor_manager::EnvironmentSensorPresence& presence)
+                       {
+                           return presence.device ==
+                                      environment_sensor_manager::EnvironmentSensorDevice::Sgp40 &&
+                                  presence.detected;
+                       });
 }
 
 } // namespace local_conditions
